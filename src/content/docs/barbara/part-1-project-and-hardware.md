@@ -20,7 +20,7 @@ Her job: a home-made, small and kind assistant you talk to like a person.
 
 ### Everything stays at home
 
-Privacy is the first rule. Every model runs on my own machines: there is no cloud language model, and what Barbara hears is turned into text at home. Some modules fetch facts from the internet (metro times, news, my calendar); my voice never leaves the house.
+Privacy is the first rule. Every model runs on my own machines: there is no cloud language model, and what Barbara hears is turned into text at home. Some modules fetch facts from the internet (Paris metro times, news, my calendar); my voice never leaves the house.
 
 - **The exchange log stays at home.** For each request she acted on, the Pi keeps the audio, the transcript, a crop of the caller and a voice fingerprint, so I can label her mistakes and turn them into training data. Nothing is copied off the Pi, and unlabelled exchanges are deleted after 30 days.
 - **The phone service is optional.** A Telegram bot tells me what Barbara heard and did, and takes requests. Those messages go through Telegram's servers.
@@ -50,7 +50,7 @@ The speech models, the routing dataset and the voices are English-first. French 
 ### What she can do
 
 - **Home:** lights, a bedtime mood, the indoor temperature and humidity.
-- **Out there:** the weather, the next metro, a news digest.
+- **Out there:** the weather, the next Paris metro, a news digest.
 - **Organizing:** the calendar and a day briefing, reminders, timers, wake-ups, the shopping list.
 - **Fun:** a dance, greetings and kind words, a Christmas mode.
 - **Chat** for everything else, and **health**: ask "how are you?" and she says honestly if a service is down.
