@@ -58,6 +58,14 @@ export default defineConfig({
             slug: 'azure-network/service-endpoints'
         }]
       }, {
+        label: 'Barbara',
+        items: [
+          {
+            label: 'Part 1 - The Project and the Hardware',
+            slug: 'barbara/part-1-project-and-hardware'
+          }
+        ]
+      }, {
         label: 'Behind the Cloud',
         items: [
           {
