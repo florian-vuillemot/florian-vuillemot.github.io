@@ -5,19 +5,22 @@ description: Barbara, a home-made, small and kind home assistant based on Reachy
 
 ## A Small, Kind Robot at Home
 
+**Summary:**
 Barbara is a small home assistant I am building on a Reachy Mini Lite robot. You talk to her, she answers with her voice, and she moves to show how she feels. This series is my journal of what I built and why.
 
 ## Why I Started This Project
 
 I wanted an assistant at home that doesn't send every word to a server far away: something small and friendly that I can change myself. It is also a way to learn how voice assistants work, from the microphone to the answer, and how a robot and a human interact when every answer must come in real time.
 
-Barbara had several earlier versions. In them, I tested agentic frameworks such as smolagents and the Microsoft Agent Framework, with several orchestration patterns. None fitted real-time performance: they run loops internally, and making them faster was too complex. So the current version runs its loop and routes requests by itself. I rebuilt it in November with a dedicated router model, a simulation of everything, and an automated deployment.
+Barbara had several earlier versions. In them, I tested agentic frameworks such as smolagents and the Microsoft Agent Framework, with several orchestration patterns. None fitted real-time performance: they run loops internally, and making them faster was too complex. So the current version runs its loop and routes requests by itself. Its emotions and its gentle motor timings carried over from the earlier versions. I rebuilt it in November with a dedicated router model, a small classifier that returns one fixed action in a single pass (an LLM choosing the module was too slow and unreliable), a simulation of everything, and an automated deployment.
 
 ## The Goal of Barbara
 
+Her job: a home-made, small and kind assistant you talk to like a person.
+
 ### Everything stays at home
 
-Privacy is the first rule. Every model runs on my own machines: there is no cloud language model, and what Barbara hears is turned into text at home. Some modules fetch facts from the internet (metro times, news, my calendar), but never my voice.
+Privacy is the first rule. Every model runs on my own machines: there is no cloud language model, and what Barbara hears is turned into text at home. Some modules fetch facts from the internet (metro times, news, my calendar); my voice never leaves the house.
 
 - **The exchange log stays at home.** For each request she acted on, the Pi keeps the audio, the transcript, a crop of the caller and a voice fingerprint, so I can label her mistakes and turn them into training data. Nothing is copied off the Pi, and unlabelled exchanges are deleted after 30 days.
 - **The phone service is optional.** A Telegram bot tells me what Barbara heard and did, and takes requests. Those messages go through Telegram's servers.
@@ -74,11 +77,10 @@ A Raspberry Pi can't run these models in real time. The Jetson AGX Orin was alre
 - **The language model:** Qwen3-0.6B on vLLM. Today it writes the chat, greeting, weather and indoor answers from a short prompt per module, and translates headlines.
 - **Vision:** YOLO11n, to find the caller.
 - **Voice fingerprints:** to label who spoke.
-- **Training:** the router and Barbara's own reply model.
 
-The reply model is Qwen3-0.6B fine-tuned to choose its own emotion and to carry Barbara's character in its weights. It is trained and about to replace the per-module prompts (part 5).
+The reply model is Qwen3-0.6B fine-tuned to choose its own emotion and to carry Barbara's character in its weights. It is trained and about to replace the per-module prompts.
 
-Training always happens on the Orin's GPU. A router run takes about 10 to 15 minutes there, against 20 or more on my laptop's CPU, and the run publishes the router right where it is served. Retraining a model doesn't touch the Pi; when the router's actions change, the models and Barbara are deployed together, the Pi first.
+Training always happens on the Orin's GPU. A router run takes about 10 to 15 minutes there, against 20 or more on my laptop's CPU, so I iterate faster, and the run publishes the router right where it is served. Retraining a model doesn't touch the Pi; when the router's actions change, the models and Barbara are deployed together, the Pi first.
 
 ### A development PC
 
