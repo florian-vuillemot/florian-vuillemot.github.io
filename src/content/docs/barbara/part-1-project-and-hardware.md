@@ -80,7 +80,7 @@ A Raspberry Pi can't run these models in real time. The Jetson AGX Orin was alre
 
 The reply model is Qwen3-0.6B fine-tuned to choose its own emotion and to carry Barbara's character in its weights. It is trained and about to replace the per-module prompts.
 
-Training generally happens on the Orin's GPU: a router run takes about 10 to 15 minutes there, against 20 or more on my laptop's CPU, so I iterate faster, and the run publishes the router right where it is served. When I can't use the GPU, training runs fully on my laptop instead: that is why everything can also be simulated there. Retraining a model doesn't touch the Pi; when the router's actions change, the models and Barbara are deployed together, the Pi first.
+Training generally happens on the Orin's GPU: a router run takes 15 to 30 minutes there, each step about 1.7 times faster than on my laptop's CPU, so I iterate faster, and the run publishes the router right where it is served. When I can't use the GPU, training runs fully on my laptop instead: that is why everything can also be simulated there. Retraining a model doesn't touch the Pi; when the router's actions change, the models and Barbara are deployed together, the Pi first.
 
 ### A development PC
 
@@ -164,9 +164,9 @@ She acts only when she hears her name, at the start or the end of the sentence. 
 
 ## What's Next
 
-- **Part 2:** build, simulate and deploy.
-- **Part 3:** architecture and modules.
-- **Part 4:** training the router.
+- **Part 2:** training the router.
+- **Part 3:** build, simulate and deploy.
+- **Part 4:** architecture and modules.
 - **Part 5:** teaching the reply model its emotions, by distillation from a bigger local model.
 
 See you in part 2!
