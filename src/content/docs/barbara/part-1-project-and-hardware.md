@@ -23,13 +23,13 @@ Her job: a home-made, small and kind assistant you talk to like a person.
 Privacy is the first rule. Every model runs on my own machines: there is no cloud language model, and what Barbara hears is turned into text at home. Some modules fetch facts from the internet (Paris metro times, news, my calendar); my voice never leaves the house.
 
 - **The exchange log stays at home.** For each request she acted on, the Pi keeps the audio, the transcript, a crop of the caller and a voice fingerprint, so I can label her mistakes and turn them into training data. Nothing is copied off the Pi, and unlabelled exchanges are deleted after 30 days.
-- **The phone service is optional.** A Telegram bot tells me what Barbara heard and did, and takes requests. Those messages go through Telegram's servers.
+- **The phone service is optional.** I first built a Telegram bot to debug: it tells me what Barbara heard and did. Now I also use it to talk to her when I'm away, with a voice message to add to the shopping list or set a reminder. Those messages go through Telegram's servers.
 
 The camera opens only when she looks for the person who called her.
 
 ### A real-time conversation
 
-A voice assistant that thinks for five seconds is not fun to talk to, so speed drives most choices:
+A voice assistant that thinks for five seconds is not fun to talk to. That was the problem with the earlier versions: the frameworks made too many requests, or the models couldn't run quickly on my Orin. So speed drives most choices, within what the Orin can do:
 
 - She knows I have finished from my words and pauses: a short pause after "what time is it", a longer one after "turn on the...".
 - The speech recognition writes while I speak, so the text is ready about 0.1 s after I stop.
@@ -69,7 +69,7 @@ I prefer the SDK's standard options over my own code: its sleep and wake-up move
 
 ### NVIDIA Jetson AGX Orin, for every model
 
-A Raspberry Pi can't run these models in real time. The Jetson AGX Orin was already part of my home setup, running NVIDIA Riva, so Barbara moved in. Its CPU and GPU share about 61 GB of memory. It runs:
+A Raspberry Pi can't run these models in real time. The Jetson AGX Orin was already part of my home setup, running NVIDIA Riva, so Barbara moved in. Its CPU and GPU share 64 GB of memory. It runs:
 
 - **Speech to text:** Nemotron streaming. Measured against Riva's recognizer on accented English, it made about a third fewer mistakes, for about 50 ms more.
 - **Text to speech:** NVIDIA Riva.
@@ -80,7 +80,7 @@ A Raspberry Pi can't run these models in real time. The Jetson AGX Orin was alre
 
 The reply model is Qwen3-0.6B fine-tuned to choose its own emotion and to carry Barbara's character in its weights. It is trained and about to replace the per-module prompts.
 
-Training always happens on the Orin's GPU. A router run takes about 10 to 15 minutes there, against 20 or more on my laptop's CPU, so I iterate faster, and the run publishes the router right where it is served. Retraining a model doesn't touch the Pi; when the router's actions change, the models and Barbara are deployed together, the Pi first.
+Training generally happens on the Orin's GPU. When the GPU isn't available, it runs fully locally instead: that is why everything can also be simulated on my laptop. A router run takes about 10 to 15 minutes there, against 20 or more on my laptop's CPU, so I iterate faster, and the run publishes the router right where it is served. Retraining a model doesn't touch the Pi; when the router's actions change, the models and Barbara are deployed together, the Pi first.
 
 ### A development PC
 
