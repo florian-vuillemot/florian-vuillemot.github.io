@@ -86,7 +86,7 @@ The hard part is that noise must never change the label:
 The rule: never let a phrasing, or a near-copy of it, be in two splits, or the model is tested on sentences it has already seen.
 
 - All five variants of a group go to the same split.
-- Groups are gathered into **families**: the same set of words in any order, ignoring articles, "please", her name, a few small words, and "light" or "lamp". "turn on the princess lamp" and "turn on princess" are one family, and a family never spans two splits. On an early dataset, an independent check found that about 10% of the test groups had a near-copy in train; they scored 98% and inflated the headline by about half a point.
+- Groups are gathered into **families**: the same set of words in any order, ignoring articles, "please", her name, a few small words, and "light" or "lamp". "turn on the desk lamp" and "turn on desk" are one family, and a family never spans two splits. On an early dataset, an independent check found that about 10% of the test groups had a near-copy in train; they scored 98% and inflated the headline by about half a point.
 - Each action token gets 15 groups in test and 15 in eval (16 for one token); `<unknown>` gets its proportional share.
 
 Automatic checks, such as no shared text, group or family between splits and a ±10% balance between tokens, must pass before any training. Today the dataset holds 27,810 examples in 5,562 groups: 20,280 for training, 3,765 for test and 3,765 for eval. 20% are clean.
