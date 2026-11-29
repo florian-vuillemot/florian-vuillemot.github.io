@@ -6,7 +6,7 @@ description: How I turned Gemma 3 270M into Barbara's router, a classifier that 
 ## One Sentence In, One Action Out
 
 **Summary:**
-Barbara's router reads what the speech recognition heard and returns one of 47 action tokens in a single pass. It is Gemma 3 270M with a small classification head, trained on about 20,000 generated sentences (28,000 with the held-out ones). This part is my journal of how I built it: the dataset, the method, how I read the training graphs, and what moved the score. One method change gave the big jump; every point after it came from the data.
+Barbara's router reads what the speech recognition heard and returns one of 47 action tokens in a single pass. It is Gemma 3 270M with a small classification head, trained on about 20,000 generated sentences (28,000 with the held-out ones). This part is my journal of how I built it: the dataset, the method, how I read the training graphs, and what moved the score. One method change, training the model's last layers, gave the big jump; after it, training a few more layers added a little, and the data did the rest.
 
 ## Why a Router
 
