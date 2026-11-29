@@ -12,7 +12,7 @@ Barbara is a small home assistant I am building on a Reachy Mini Lite robot. You
 
 I wanted an assistant at home that doesn't send every word to a server far away: something small and friendly that I can change myself. It is also a way to learn how voice assistants work, from the microphone to the answer, and how a robot and a human interact when every answer must come in real time.
 
-Barbara had several earlier versions. In them, I tested agentic frameworks such as smolagents and the Microsoft Agent Framework, with several orchestration patterns. None fitted real-time performance: they run loops internally, and making them faster was too complex. So the current version runs its loop and routes requests by itself. Its emotions and its gentle motor timings carried over from the earlier versions. I rebuilt it in November with a dedicated router model, a small classifier that returns one fixed action in a single pass (an LLM choosing the module was too slow and unreliable), a simulation of everything, and an automated deployment.
+Barbara had several earlier versions. In them, I tested agentic frameworks such as smolagents and the Microsoft Agent Framework, with several orchestration patterns. None fitted real-time performance: they run loops internally and make too many requests, and making them faster was too complex. So the current version runs its loop and routes requests by itself. Its emotions and its gentle motor timings carried over from the earlier versions. I rebuilt it in November with a dedicated router model, a small classifier that returns one fixed action in a single pass (an LLM choosing the module was too slow and unreliable), a simulation of everything, and an automated deployment.
 
 ## The Goal of Barbara
 
@@ -29,7 +29,7 @@ The camera opens only when she looks for the person who called her.
 
 ### A real-time conversation
 
-A voice assistant that thinks for five seconds is not fun to talk to. That was the problem with the earlier versions: the frameworks made too many requests, or the models couldn't run quickly on my Orin. So speed drives most choices, within what the Orin can do:
+A voice assistant that thinks for five seconds is not fun to talk to, and some models of the earlier versions couldn't answer quickly on my Orin. So speed drives most choices, within what the Orin can do:
 
 - She knows I have finished from my words and pauses: a short pause after "what time is it", a longer one after "turn on the...".
 - The speech recognition writes while I speak, so the text is ready about 0.1 s after I stop.
@@ -80,7 +80,7 @@ A Raspberry Pi can't run these models in real time. The Jetson AGX Orin was alre
 
 The reply model is Qwen3-0.6B fine-tuned to choose its own emotion and to carry Barbara's character in its weights. It is trained and about to replace the per-module prompts.
 
-Training generally happens on the Orin's GPU. When the GPU isn't available, it runs fully locally instead: that is why everything can also be simulated on my laptop. A router run takes about 10 to 15 minutes there, against 20 or more on my laptop's CPU, so I iterate faster, and the run publishes the router right where it is served. Retraining a model doesn't touch the Pi; when the router's actions change, the models and Barbara are deployed together, the Pi first.
+Training generally happens on the Orin's GPU: a router run takes about 10 to 15 minutes there, against 20 or more on my laptop's CPU, so I iterate faster, and the run publishes the router right where it is served. When I can't use the GPU, training runs fully on my laptop instead: that is why everything can also be simulated there. Retraining a model doesn't touch the Pi; when the router's actions change, the models and Barbara are deployed together, the Pi first.
 
 ### A development PC
 
