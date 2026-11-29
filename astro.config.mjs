@@ -63,6 +63,10 @@ export default defineConfig({
           {
             label: 'Part 1 - The Project and the Hardware',
             slug: 'barbara/part-1-project-and-hardware'
+          },
+          {
+            label: 'Part 2 - Training the Router',
+            slug: 'barbara/part-2-router'
           }
         ]
       }, {
