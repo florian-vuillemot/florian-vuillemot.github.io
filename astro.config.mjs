@@ -67,6 +67,10 @@ export default defineConfig({
           {
             label: 'Part 2 - Training the Router',
             slug: 'barbara/part-2-router'
+          },
+          {
+            label: 'Part 3 - Build, Simulate and Deploy',
+            slug: 'barbara/part-3-build-simulate-deploy'
           }
         ]
       }, {
