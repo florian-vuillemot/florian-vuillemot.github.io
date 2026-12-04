@@ -224,4 +224,4 @@ The same Docker setup trains on my laptop's CPU or on the Orin's GPU, where it u
 - **Known misses**: the two music ones above, and "why is the bedroom so dark", which still goes to `<unknown>` instead of switching the bedroom on.
 - **Real transcripts.** Every test sentence today is generated. Barbara's exchange log keeps what she really heard; once labelled, those sentences become the eval set that no generator can flatter.
 
-Part 3: build, simulate and deploy.
+Next, [part 3](/barbara/part-3-build-simulate-deploy/): build, simulate and deploy.
