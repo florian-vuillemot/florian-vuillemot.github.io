@@ -71,6 +71,10 @@ export default defineConfig({
           {
             label: 'Part 3 - Build, Simulate and Deploy',
             slug: 'barbara/part-3-build-simulate-deploy'
+          },
+          {
+            label: 'Part 4 - The Reply Model',
+            slug: 'barbara/part-4-reply-model'
           }
         ]
       }, {
