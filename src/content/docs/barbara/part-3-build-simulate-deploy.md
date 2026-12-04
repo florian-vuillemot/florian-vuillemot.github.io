@@ -225,4 +225,4 @@ The README keeps that emergency override: one file that lifts the sandbox in sec
 - **A threshold is not a gate.** A new model must be compared with the one it replaces, on the same examples.
 - **Every incident becomes a check**: a scenario turn, a test, or a deployment task.
 
-Next, part 4: architecture and modules.
+Next, [part 4](/barbara/part-4-reply-model/): the reply model.
