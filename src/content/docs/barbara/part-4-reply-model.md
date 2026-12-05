@@ -8,6 +8,21 @@ description: How Barbara's replies and emotions are made - a 0.6B Qwen3 model th
 **Summary:**
 Barbara's reply model is Qwen3-0.6B, fine-tuned to read a module's facts and what I said, and to answer with one emotion token, then a short reply in her voice. Her character and the emotion rules are not in its prompt: they are in its weights, learned from about 3,000 examples written by a bigger model running at home, Qwen3-32B. This part is my journal of how I wrote the rules, generated and balanced the data, trained the model on the Orin, measured it, and served it with a safe fallback.
 
+Where it sits in a voice turn:
+
+```mermaid
+flowchart TD
+    me["'Barbara, what's the weather like?'"] --> stt["Speech to text"]
+    stt --> router["Router"]
+    router -->|"#lt;weather#gt;"| module["Weather module: the forecast"]
+    module -->|"context + my words"| reply["Reply model"]
+    reply -->|"#lt;happy#gt;Sunny all afternoon..."| split{"Barbara splits it"}
+    split -->|"first token: #lt;happy#gt;"| move["Robot: a happy move"]
+    split -->|"the words"| tts["Text to speech: her voice"]
+```
+
+The router ([part 2](/barbara/part-2-router/)) picks the module, the module fetches the facts, and the reply model does the rest: it picks the emotion and writes the words, in one answer. Barbara cuts that answer in two. The first token becomes a move, the words are spoken, and both start together. For chat, the context is empty: the emotion then comes only from my words.
+
 ## From Prompts to Weights
 
 In [part 1](/barbara/part-1-project-and-hardware/), each module had its own prompt, and the module chose the emotion: sun was happy, rain was sad, and chat stayed neutral, because a small model given a list of emotions in its prompt picked them badly. Two things bothered me. The prompts were long, so the model re-read the same instructions at every request. And the emotion only followed the subject, never the content: "sunny tomorrow" and "40°C tomorrow" both came out happy.
@@ -28,7 +43,36 @@ reply     <happy>Sunny all afternoon, 22°C. Perfect for a walk!
 
 The first token, `<happy>`, drives the robot's move; the rest is spoken. The model chooses it, for chat, compliments and thanks, the weather and the indoor climate.
 
+```mermaid
+flowchart LR
+    subgraph before["Before (part 1)"]
+        direction TB
+        p1["Long prompt: her character, the rules, the module's facts, my words"] --> m1["Base model"]
+        m1 --> w1["Her words"]
+        code1["Module code: sun, so happy"] --> e1["The move"]
+    end
+    subgraph now["Now"]
+        direction TB
+        p2["Context + my words"] --> m2["Reply model: character and rules in its weights"]
+        m2 --> w2["#lt;happy#gt; + her words"]
+    end
+    before ~~~ now
+```
+
+*Before, the words and the emotion came from two places that never talked: the model wrote, the module's code picked the move from the subject. Now one model reads the facts and does both, and its prompt holds only the facts and my words.*
+
 This is **context distillation**. A big model reads a long instruction (the rules and her character) and writes examples. A small model is trained on those examples without the instruction, until it behaves as if it had read it. The instruction ends up in the weights: the prompt holds only the facts.
+
+```mermaid
+flowchart TD
+    rules["rules.md + her character: the long instruction"] --> teacher["Teacher: Qwen3-32B"]
+    scen["Scenarios: a context and my words"] --> teacher
+    teacher --> data["About 3,000 rows: context + words → emotion + reply"]
+    data --> student["Student: Qwen3-0.6B, trained on the rows only"]
+    student --> served["Served: reads only the context and my words"]
+```
+
+*The instruction appears only on the teacher's side. The student never reads it; it learns its effect from the rows.*
 
 ## The Emotion Rules
 
@@ -68,16 +112,25 @@ It is slow: about 8.5 tokens (pieces of words) per second for one request. A GPU
 
 ```mermaid
 flowchart TD
-    plan["Plan a round: which emotion is still missing, in which domain"] --> ctx["Context: written by code in the module's format, or empty"]
-    ctx --> user["Teacher: what the user says, aiming at the emotion"]
-    user --> clean["Barbara's own text path: lowercase, no punctuation, numbers in words"]
-    clean --> vote["Teacher votes 3 times, blind: the majority is the label"]
-    vote --> write["Teacher writes the reply for that emotion"]
-    write --> check["Checks by code: numbers, length, characters for speech"]
-    check --> ground["Teacher checks: does the reply invent anything?"]
-    ground -->|"rejected, up to 3 tries"| write
-    ground --> row["Row saved"]
+    plan["Plan a round: which emotion is still missing, in which domain"]:::code --> ctx["Context: written by code in the module's format, or empty"]:::code
+    ctx --> user["Teacher: what the user says, aiming at the emotion"]:::teacher
+    user --> clean["Barbara's own text path: lowercase, no punctuation, numbers in words"]:::code
+    clean --> vote["Teacher votes 3 times, blind"]:::teacher
+    vote -->|"no majority"| disputed["Dropped: disputed"]:::dropped
+    vote -->|"the majority is the label"| write["Teacher writes the reply for that emotion"]:::teacher
+    write --> check["Checks by code: numbers, length, characters for speech"]:::code
+    check -->|pass| ground["Teacher checks: does the reply invent anything?"]:::teacher
+    check -->|fail| tries{"Under 3 tries?"}:::code
+    ground -->|"invents"| tries
+    tries -->|yes| write
+    tries -->|no| failed["Dropped: still fails after 3 tries"]:::dropped
+    ground -->|"grounded"| row["Row saved"]
+    classDef teacher fill:#dbeafe,stroke:#3b82c4
+    classDef code fill:#f3f4f6,stroke:#6b7280
+    classDef dropped fill:#fee2e2,stroke:#dc2626
 ```
+
+*Blue steps are the teacher, grey steps are code, red boxes are where a scenario dies. The teacher writes and judges; code plans, formats and checks everything that can be checked without understanding the text.*
 
 Each row is one scenario in one **domain** (chat, compliments and thanks, weather, indoor climate, news, calendar, shopping list, reminders, metro, something she can't do, and later music). Four ideas make the data usable.
 
@@ -104,11 +157,38 @@ Read it as a drift toward the milder emotion: excited becomes happy, dance becom
 
 The generator works in rounds. Each round counts what every **voted** emotion still lacks, against a quota of 450 rows (900 for neutral, the default), and asks for more scenarios where the teacher often labels otherwise: an emotion kept a quarter of the time is asked four times as often. A domain that already gave many rows of an emotion goes last.
 
+```mermaid
+flowchart TD
+    count["Count usable rows per voted emotion"] --> gap["What each emotion lacks: quota 450, neutral 900"]
+    gap --> weight["Weight by the keep rate: kept 1 time in 4, asked 4 times as often"]
+    weight --> order["Domains that gave few rows of it go first"]
+    order --> batch["Write, vote and check a batch"]
+    batch --> count
+```
+
+*One round. The count uses the blind vote, never the target, so an emotion the teacher keeps rarely gets more scenarios instead of fake rows.*
+
 Even so, the run stopped at 437 usable excited rows out of 450: after five hours without a single new one, the teacher labelled nearly every excited scenario happy. Close enough. And happy itself overflowed to 4,517 rows, 80% of them weather.
 
 ### Contexts written by code
 
 At first, the teacher wrote the contexts too. It was a mistake, and a subtle one: the format of a context changed with the emotion it aimed at. Its two-to-four-line forecasts were all celebrations. A model learns that instantly: count the lines, guess the emotion. The **format gives the label away**, and the model learns nothing about the weather.
+
+```mermaid
+flowchart LR
+    subgraph first["First try: the teacher writes the context"]
+        direction TB
+        t1["Target: a celebration"] --> f1["A short forecast, 2 to 4 lines"]
+        f1 --> l1["The student learns: few lines, so dance"]
+    end
+    subgraph fixed["Now: code writes it"]
+        direction TB
+        t2["Target: sad"] --> f2["The weather module's own forecast, facts leaning to rain or 38°C"]
+        f2 --> v2["The blind vote decides the label"]
+        v2 --> l2["Same format for every emotion: the student has to read the facts"]
+    end
+    first ~~~ fixed
+```
 
 So code writes the contexts with the modules' own functions: the weather module's forecast, in Home Assistant's condition names and the module's periods of the day, the indoor module's readings. The facts are random, leaning toward the target (a sad forecast is more often rain or 38°C), and the blind vote still decides the label. For news and the calendar, the teacher invents the headlines and events, and code formats them. When a later top-up replaced the weather data, it replaced *every* weather row, so no old format survived to give labels away.
 
@@ -137,6 +217,22 @@ A statistics file, regenerated after every round, flags **shortcuts**: a single 
 
 Two top-ups followed. **Weather** (933 rows): the first data was almost all fine days, with two cloudy, two foggy and about ten light-rain forecasts among 681 balanced rows. The top-up drew the temperature apart from the condition, and added my new rules: rain that spoils a plan is gently sad, cold sun can go either way as long as the reply matches. **Music** (891 rows written, 394 usable after the checks): while her speaker plays a song, she can talk about it, knowing only its title and artist, and she never claims she started or stopped it.
 
+The whole path, from the generated rows to the three splits:
+
+```mermaid
+flowchart TD
+    run["First full run: 10,356 rows; 4,517 happy, 451 excited"] --> usable
+    weather["Weather top-up: 933 rows, replacing every old weather row"] --> usable
+    music["Music: 891 rows written, 394 usable"] --> usable
+    usable["Usable rows: a majority vote, every check passed"] --> yn["Yes and no only where they belong"]
+    yn --> uniq["One row per context and words"]
+    uniq --> cap["At most 450 per emotion, 900 for neutral, a domain at a time"]
+    cap --> split["Split by the request that wrote the rows"]
+    split --> train["Train: 3,002"]
+    split --> test["Test: 367, decides"]
+    split --> eval["Eval: 390, reports"]
+```
+
 The final training set: 3,002 rows, with 367 for test and 390 for eval.
 
 ## Training: a Full Fine-Tune
@@ -145,11 +241,35 @@ The final training set: 3,002 rows, with 367 for test and 390 for eval.
 
 Each emotion is a real token of the model's vocabulary, so the choice is one step, and the first token of the reply is the emotion. Qwen3's tokenizer has 151,669 tokens but its embedding table has 151,936 rows, so the nine new tokens fit in unused rows without resizing anything. (An embedding is the row of numbers the model reads for a token; the table has spare rows.) Each one starts from the embedding of its word: `<happy>` starts where " happy" is, so the model doesn't learn its meaning from nothing.
 
+```mermaid
+flowchart TD
+    word["The row of ' happy'"] -->|"copied once, before training"| happy
+    subgraph table["Embedding table: 151,936 rows"]
+        used["Rows 0 to 151,668: the tokenizer's 151,669 tokens"]
+        subgraph spare["Rows 151,669 to 151,935: unused"]
+            happy["#lt;happy#gt;, and the eight other emotion tokens"]
+        end
+    end
+```
+
+*The nine emotion tokens take nine spare rows, and nothing is resized: the model keeps its shape. When a word is several tokens, its row starts as the average of theirs. Training then moves each new row from its word toward what the emotion means in Barbara's replies.*
+
 ### Why not LoRA
 
 My first plan was LoRA: freeze the model, train small adapter matrices beside some layers, and serve the adapter on top of the base model that Barbara already ran. One model in memory, two behaviours.
 
 It failed on a detail of Qwen3-0.6B: its embeddings are **tied**. The table that turns a token into numbers at the input is the same matrix that scores every token at the output. The new tokens need their rows trained, and the library I used for LoRA and the one for training clashed on that shared matrix.
+
+```mermaid
+flowchart TD
+    tok["A token: #lt;happy#gt;"] --> emb["Embedding table: token → its row of numbers"]
+    emb --> blocks["Transformer blocks"]
+    blocks --> scores["Output: a score for every token, using the same table"]
+    scores --> next["The next token"]
+    emb -.-|"one matrix, used twice"| scores
+```
+
+*Training the new rows changes both ends at once: how the model reads `<happy>`, and how likely it is to write it.*
 
 *For experts:* PEFT's `trainable_token_indices` trains only a few rows of the embedding table; TRL's `SFTTrainer` computes the output layer and the loss in one fused step to save memory. Together, on the tied matrix, they broke.
 
@@ -158,12 +278,32 @@ Then TRL failed on the Orin for a different reason: it imports `torch.distribute
 ### Settings
 
 - The loss counts only the answer, `<emotion>reply<|im_end|>`: the prompt's tokens are masked, so the model learns to reply, not to repeat contexts.
+
+```mermaid
+flowchart LR
+    sys["System: the context"]:::masked --> usr["User: my words"]:::masked
+    usr --> emo["#lt;happy#gt;"]:::counted
+    emo --> txt["Sunny all afternoon, 22°C..."]:::counted
+    txt --> stop["#lt;|im_end|#gt;"]:::counted
+    classDef masked fill:#f3f4f6,stroke:#9ca3af,color:#6b7280
+    classDef counted fill:#dcfce7,stroke:#16a34a
+```
+
+*One training row. The model reads all of it; the loss only counts the green part. The emotion token is the first counted token, so every row trains the choice of emotion, then the words, then where to stop.*
 - The prompt is Qwen3's chat template with thinking off, exactly what Barbara sends: the context as the system message (none when empty), then my words.
 - The model sees 16 examples at a time (a batch), and makes 3 passes over the data (epochs). The learning rate, 2e-5, is the size of each correction; it shrinks smoothly to zero along a cosine curve.
 - Every 50 steps, the **loss** (how surprised the model is by the right answer) is measured on test, and the saved weights (checkpoint) with the lowest one are kept.
 - The data is split by the request that wrote the rows: rows written together are often alike, so they stay in the same split. One request in ten goes to test, one in ten to eval, as for the router ([part 2](/barbara/part-2-router/#measuring-honestly)): test decides, eval only reports.
 
 A run takes about 19 minutes on the Orin's GPU. The deployment stops the teacher first, since both don't fit in memory, trains, and publishes the model only if it passes the promotion gate of [part 3](/barbara/part-3-build-simulate-deploy/#a-router-that-passed-every-check-and-was-worse): a test macro-F1 of at least 0.75, and no more than 0.03 below the model it replaces.
+
+```mermaid
+flowchart TD
+    stopT["Stop the teacher"] --> train["Train: about 19 min on the GPU"]
+    train --> gate["Promotion gate: test macro-F1 ≥ 0.75, and at most 0.03 below the served model"]
+    gate -->|yes| pub["Publish the new model"]
+    gate -->|no| keep["Keep the served model"]
+```
 
 *For experts:* the first run trained in pure bf16. bf16 keeps about three significant digits, so a weight near 0.5 can't move by 1e-5: at this learning rate, most updates rounded to nothing. The weights are now kept in fp32, with bf16 only for the computation (autocast), and the saved model is converted to bf16 for serving. The save also needed two fixes for vLLM's older transformers; [part 3](/barbara/part-3-build-simulate-deploy/#a-config-key-that-silently-changed-the-model) tells the silent one.
 
@@ -209,6 +349,18 @@ xychart-beta
 ### What the confusions mean
 
 The errors are not random; they sit between neighbours:
+
+```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#3b82c4"}}}}%%
+xychart-beta horizontal
+    title "The 15 most frequent confusions on test (rows)"
+    x-axis ["neutral → happy", "neutral → sad", "excited → happy", "dance → happy", "neutral → no", "coquin → loving", "excited → dance", "loving → coquin", "dance → neutral", "dance → excited", "happy → yes", "happy → excited", "happy → dance", "no → coquin", "sad → happy"]
+    y-axis "Test rows" 0 --> 10
+    bar [8, 6, 5, 4, 4, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2]
+```
+
+*Latest run. Each bar is the teacher's label, then the model's choice. Together, 50 of the 58 wrong rows; the bullets below group them.*
+
 
 - **Along the mildness scale.** neutral → happy (8), excited → happy (5), dance → happy (4), excited → dance (3). The border between "nice" and "very nice" is where the teacher hesitated too. For a robot, a happy nod instead of an excited one is a small miss.
 - **neutral → sad (6).** Mostly weather: plain rain is neutral, rain that ruins a plan is gently sad, and the line depends on a few words of mine.
