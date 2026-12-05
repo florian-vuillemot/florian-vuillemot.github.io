@@ -1,0 +1,143 @@
+---
+title: Barbara - The Reply Model, Round Two
+description: Making Barbara's reply model faster to speak and more truthful - a smaller model that wasn't worth it, a shorter first sentence, replies grounded in their context, a teacher that judges the student, and training rounds with clear stop rules.
+---
+
+## Shorter, Truer Replies
+
+**Summary:**
+[Part 4](/barbara/part-4-reply-model/) ended with a working reply model: Qwen3-0.6B, one emotion token, then a short reply in Barbara's voice. Living with it showed two faults. She took too long to start speaking, because her first sentence was long. And sometimes she invented facts that her context never gave her. This part is my journal of the second round: a smaller model I tested and didn't keep, a reworked dataset with a short first sentence and replies grounded in their context, a teacher model that judges the student's replies, and training rounds with clear rules for when to stop.
+
+<!-- DRAFT: results sections are filled in as the training rounds finish. -->
+
+## A Smaller Model? Not Worth It
+
+Part 4 ended on a plan: benchmark two Liquid AI models, LFM2.5-350M and LFM2.5-1.2B-Instruct, on the same data. My rule for a better model: **as fast to a human, with better answers**, or faster with answers as good.
+
+All three models were trained on the same rows with the same seed, scored on the same test rows, and timed on the Orin with the same vLLM settings:
+
+| Model | test accuracy / macro-F1 | eval macro-F1 | first word (p50) | whole reply (p50 / p95) |
+|---|---|---|---|---|
+| Qwen3-0.6B (served) | 85.6% / 0.847 | 0.886 | 68 ms | 241 / 495 ms |
+| LFM2.5-350M | 85.6% / 0.848 | 0.889 | 49 ms | 157 / 264 ms |
+| LFM2.5-1.2B-Instruct | 85.3% / 0.848 | 0.879 | 85 ms | 350 / 666 ms |
+
+The emotions are a tie: the paired differences are all within ±0.03. The 350M model is about 20 ms faster to the first word. Nobody hears 20 ms: what you hear is the time to the first *sentence*, plus the speech synthesis of that sentence, which takes 150 to 750 ms. In a blind comparison of 600 replies against the rules, Qwen won 177, LFM2.5-350M won 160, and 263 were ties. That is not a significant difference, but LFM invented a fact in 27 rows, against 19 for Qwen.
+
+So I kept Qwen. The 1.2B model is slower and no better.
+
+*For experts:* vLLM 0.19 refused to start the LFM models with the production command. An assertion in the CUDA-graph memory profiling (`Fail to determine whether the layout is (2, num_blocks, ...)`) fails with or without prefix caching. Setting the KV cache size explicitly (`--kv-cache-memory=1073741824`) works around it; `--enforce-eager` works too, but at 547 ms per reply.
+
+The benchmark gave something more useful than a winner: both models shared the same faults. Both invented facts, both ended replies with "I'm here to help", and both offered things Barbara can't do. A different model wouldn't fix that. Better data might.
+
+## What Makes Her Feel Slow
+
+Barbara speaks a reply sentence by sentence: as soon as the first sentence is complete, it goes to the speech synthesis while the model writes the rest. So the delay you hear depends on the length of the **first** sentence, not of the whole reply.
+
+The served model's first sentence was 9.6 words on average, and 17 words at the 95th percentile. A greeting like "Good morning! It's sunny and 18°C outside, a lovely start to the day for a walk." makes you wait for the whole sentence before the first word. "Good morning!" alone starts speaking almost at once, and the rest follows while she talks.
+
+## Reworking the Dataset
+
+### Short first sentences
+
+I added rules to `rules.md`: at most 25 words in all, and a **first sentence of at most 8 words**. Short exclamations count as a sentence: "Oh no." "Good morning!" "Done."
+
+The rules alone don't change 3,659 existing replies. So the generator got a **rewrite** mode: the teacher rewrites each reply with the new rules, keeping its emotion and its facts, and code checks the result. A rewrite that fails is tried again, and a reply that still fails is dropped, not kept in its old form.
+
+To count sentences, the checks use a copy of the code Barbara uses at runtime to cut a reply into sentences. "Mr." or "3.5°C" doesn't end a sentence; "Done." does. If the data and the runtime disagreed on what a sentence is, the model would learn a short first sentence that the speaker doesn't see as one.
+
+### Grounded in the context
+
+A **context** is the facts a module gives the reply model: the forecast, the indoor readings, the calendar, the next metros. In the first round, the teacher's second pass asked "does this reply invent anything?" with a yes or no. It now answers three lines:
+
+- `grounded:` yes or no;
+- `denied:` does the reply say she doesn't know something the context gives?
+- `why:` the reason.
+
+The second question is new. If you only punish invention, a model learns to say "I don't know" too often. "I don't have the forecast" when the forecast is right there is as wrong as inventing rain.
+
+I also added **grounding scenarios**: contexts written by code where the tempting answer isn't in the data. The forecast only covers today, and I ask about tomorrow. The calendar has no event at the time I ask about. The indoor readings miss the room I name. The right reply says what she has, and plainly says what she doesn't, which is neutral, not `<no>` (part 4's rule: `<no>` is a refusal, not a missing fact).
+
+### Checks a program can make
+
+The teacher keeps its habits, so code checks each reply before it enters the dataset. The list grew with what I found while reading the data:
+
+- the length and the first sentence;
+- **help and service lines**: "I'm here to help", "let me know if you need anything";
+- **offers she can't keep**: "shall I check again later?", "I'll remind you";
+- **claimed actions**: "I've turned on the lights", when no module did;
+- **times and days that drift**: the forecast says *tomorrow* and the reply says *tonight*, or a time in the reply isn't in the context;
+- a reminder that rang, answered as if it were only set;
+- device names from my home automation, which a module never gives to the reply model;
+- "little robot" self-descriptions, robot jokes about a death in the news, and any leak of the rules' wording.
+
+A check that is too strict throws away good rows: about 9% of the removals were false positives ("the little robot that I am" is cute, not wrong). I accepted that, since there were rows to spare.
+
+### The new dataset
+
+| | Round 1 (part 4) | Round 2 |
+|---|---|---|
+| Rows (train / test / eval) | 3,002 (2,245 / 367 / 390) | 3,659 (2,931 / 340 / 388) |
+| First sentence, mean / max | not limited | 5.8 / 8 words |
+| Rows that say what she doesn't have | not measured | 235 of 900 neutral |
+
+Per emotion: 900 neutral; 450 each for happy, sad and dance; 327 excited, 297 yes, 295 no, 287 loving and 203 coquin.
+
+## Emotion Tokens: Already One Token Each
+
+The emotion costs output tokens before the first word, so I checked that it can't get cheaper. It can't. Each emotion is already **one token**, added to Qwen3's vocabulary in its unused embedding rows (part 4). The model has 258 spare rows, so there is room for many more emotions without resizing anything.
+
+An alternative was to reuse existing single tokens, for example punctuation that never appears in replies. It would save nothing, since an added token is already one token. And it would cost readability: `<happy>` in a log means something, `[` doesn't.
+
+The remaining issue is the opposite one: about 2% of replies wrote an emotion token *inside* a sentence, in place of its word ("The `<dance>` party"). Barbara already turns those back into words at runtime (part 4).
+
+<!-- TODO: check how often this happens with the new runs, and say whether it changed. -->
+
+## A Teacher That Judges the Student
+
+Accuracy and macro-F1 measure the emotion. Code measures the length, the first sentence and the help lines. But "did she invent a fact?" needs a reader. So the same teacher, Qwen3-32B, now **judges** the student's replies to the test and eval rows: for each reply, did it state a fact nobody gave her, and did it deny a fact it had?
+
+The judge runs on the Orin in the training container, starts the teacher, scores the replies, and stops the teacher afterwards, because training needs the memory. It refuses to run while a training is running.
+
+Judging the served model on the new test rows gave the baseline: **13.2% of replies invent something, and 3.8% deny a fact they had.** The blind comparison in the LFM benchmark had found about 4%: that comparison asked a broader question (which reply is better?), and the judge asks a narrower and stricter one.
+
+## The Training Rounds
+
+### The definition of better
+
+A new model replaces the served one only if, on the test rows:
+
+- its emotion macro-F1 is **not worse**;
+- it **invents less**;
+- it **doesn't deny more**;
+- its **first sentence is shorter**;
+- it writes **fewer help lines**.
+
+And the rounds stop at the first of these: 10 hours of training, a model that beats the served one, scores that stop improving, or a model that starts to overfit.
+
+### Run 1
+
+Same settings as part 4 (full fine-tune, learning rate 2e-5, 3 epochs, batch 16), on the new data:
+
+| | Served model | Run 1 |
+|---|---|---|
+| Emotion accuracy (test) | 84.1% | 82.6% |
+| Emotion macro-F1 (test / eval) | 0.840 / 0.860 | 0.826 / 0.824 |
+| First sentence, mean / p95 | 9.6 / 17 words | **6.1 / 9 words** |
+| Help lines | 7.4% | **0.6%** |
+| Invented facts | 13.2% | <!-- TODO --> |
+| Denied facts | 3.8% | <!-- TODO --> |
+
+The new data works on the shape of the replies: the first sentence is about a third shorter, and the help lines are almost gone. The emotion slipped: 1.4 points on test, inside its confidence interval, but 3.5 points on eval, which is borderline. Under my definition, run 1 doesn't replace the served model yet.
+
+<!-- TODO: next runs (epochs, learning rate), which stop rule fired, the judge's numbers, sample replies side by side, latency to the first word. -->
+
+## Gemma 3 270M
+
+<!-- TODO: if the rounds make it plausible, the same data and training on Gemma 3 270M (the router's base model), and the comparison. -->
+
+## What's Next
+
+<!-- TODO -->
+
+Next, part 6: architecture and modules.
