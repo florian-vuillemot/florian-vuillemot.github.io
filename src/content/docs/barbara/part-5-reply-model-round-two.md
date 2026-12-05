@@ -339,12 +339,57 @@ One model writes every reply today, from chat to the weather and the calendar. W
 
 ## Small Helpers for Real Time
 
-<!-- TODO: the helper models for calendar keywords, to-do picks and fallbacks: one multi-task model, adapters, or one per task; accuracy, latency and memory. -->
+Beside the reply model, a plain Qwen3-0.6B does a few small jobs, and only when code finds nothing:
+- finding the words to search the calendar for;
+- pulling the items out of "add flour and eggs";
+- the title of a reminder;
+- picking which item the user means when they tick one off;
+- a fallback reply when the reply model fails.
+
+Each job has its own prompt, and the model was never trained for any of them. I wrote small test sets in the shape speech-to-text produces, and scored them end to end through the real module code.
+
+The untrained model turned out to be weak. It copies the example in its prompt ("crackers, soy sauce"), answers in full sentences, and picks every item or none. Then I tried four ways to do better:
+
+```mermaid
+flowchart LR
+    T[Teacher Qwen3-32B<br/>writes and double-checks<br/>~1,200 rows per job] --> A[A: one 0.6B<br/>trained on all jobs]
+    T --> B[B: one 0.6B<br/>+ one adapter per job]
+    T --> C[C: smaller models<br/>Gemma 270M, LFM 350M]
+    R[D: plain code rules<br/>before any model] --> A
+    R --> B
+    R --> C
+```
+
+| | calendar | shopping add | shopping pick | reminder title | reminder pick |
+|---|---|---|---|---|---|
+| code alone | 100%* | 46% | 55% | 31% | 83% |
+| code + untrained 0.6B (today) | 80% | 74% | 72% | 37% | 85% |
+| code rules + untrained 0.6B | 100% | 86% | 68% | 84% | 85% |
+| **rules + one trained 0.6B (A)** | **100%** | **93%** | **88%** | **92%** | **87%** |
+| rules + adapters (B) | 100% | 92% | 88% | 93% | 87% |
+| rules + trained Gemma 270M (C) | 100% | 91% | 85% | 93% | 85% |
+
+\* Code alone answers only the short searches; the long ones go to the model.
+
+| | first word | whole answer (median) | slowest 5% | memory |
+|---|---|---|---|---|
+| untrained 0.6B (today) | 50 ms | 87 ms | 167 ms | 5.0 GB |
+| one trained 0.6B (A) | 51 ms | 78 ms | 118 ms | 3.8 GB |
+| adapters (B) | 113 ms | 153 ms | 224 ms | 4.2 GB |
+| trained Gemma 270M (C) | 45 ms | 64 ms | 95 ms | 3.1 GB |
+
+What I learned:
+- **Plain code first.** A few rules lift calendar searches from 80% to 100% and reminder titles from 37% to 84%, with no model at all. For example, the rules catch "I have to ..." and trim "for the cake" off a shopping item. They are the cheapest win, so they ship first.
+- **Training wins, size doesn't matter much.** Once trained, the 0.6B, the 270M and the 350M all land within a few points of each other, and far above the untrained model.
+- **One model for all the jobs.** Five separate models would cost 15–19 GB for no gain, since each vLLM server carries about 2.4 GB of fixed overhead. Adapters cost nothing in memory but double the time to the first word on the Jetson.
+- **Most of the memory was waste.** The 5 GB the untrained model took was mostly a cache sized for prompts it never gets. Sizing that cache by hand freed about 7.5 GB across the two small servers.
+- **The catch:** a trained helper can't do general jobs any more, so news translation and the digest have to move to the background model first.
 
 ## What's Next
 
 - **A data round for the reply model:** more grounding rows, music replies without made-up song details, fewer filler second sentences. Invented facts are still the first thing to bring down.
 - **The background model:** serve Qwen3.5-35B-A3B always on, move the digest and news translation to it, and let it write the training data.
+- **The helpers:** ship the code rules, then one trained helper for the small jobs, once the background model takes over news translation and the digest.
 - **Where the second goes:** each voice turn now logs the time of every stage, to find what keeps her from answering in under a second.
 - **A token for questions:** let the reply model say when she's waiting for an answer, in the modules where a follow-up makes sense.
 - **Emotion without a new voice:** short sounds and moves that carry the emotion beside the current voice, rather than a voice model that acts it.
