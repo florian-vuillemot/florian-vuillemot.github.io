@@ -91,7 +91,7 @@ An alternative was to reuse existing single tokens, for example punctuation that
 
 The remaining issue is the opposite one: about 2% of replies wrote an emotion token *inside* a sentence, in place of its word ("The `<dance>` party"). Barbara already turns those back into words at runtime (part 4).
 
-<!-- TODO: check how often this happens with the new runs, and say whether it changed. -->
+With the new data it got rarer: 1.5% of the served model's test replies, 0.6% for run 1 and 0.3% for run 2.
 
 ## A Teacher That Judges the Student
 
@@ -115,22 +115,29 @@ A new model replaces the served one only if, on the test rows:
 
 And the rounds stop at the first of these: 10 hours of training, a model that beats the served one, scores that stop improving, or a model that starts to overfit.
 
-### Run 1
+### Run 1: the same settings as part 4
 
-Same settings as part 4 (full fine-tune, learning rate 2e-5, 3 epochs, batch 16), on the new data:
+Full fine-tune, learning rate 2e-5, 3 epochs, batch 16, on the new data. Then run 2, with 2 epochs:
 
-| | Served model | Run 1 |
-|---|---|---|
-| Emotion accuracy (test) | 84.1% | 82.6% |
-| Emotion macro-F1 (test / eval) | 0.840 / 0.860 | 0.826 / 0.824 |
-| First sentence, mean / p95 | 9.6 / 17 words | **6.1 / 9 words** |
-| Help lines | 7.4% | **0.6%** |
-| Invented facts | 13.2% | <!-- TODO --> |
-| Denied facts | 3.8% | <!-- TODO --> |
+| | Served model | Run 1 (3 epochs) | Run 2 (2 epochs) |
+|---|---|---|---|
+| Emotion accuracy (test) | 84.1% | 82.6% | 85.6% |
+| Emotion macro-F1 (test / eval) | 0.840 / 0.860 | 0.826 / 0.824 | 0.850 / 0.830 |
+| First sentence, mean / p95 | 9.6 / 17 words | 6.1 / 9 words | 6.1 / 9 words |
+| Help lines | 7.4% | 0.6% | 0.3% |
+| Invented facts | 13.2% | 9.1% | 10.6% |
+| Denied facts | 3.8% | 4.7% | 2.6% |
+| Emotion token inside a sentence | 1.5% | 0.6% | 0.3% |
 
-The new data works on the shape of the replies: the first sentence is about a third shorter, and the help lines are almost gone. The emotion slipped: 1.4 points on test, inside its confidence interval, but 3.5 points on eval, which is borderline. Under my definition, run 1 doesn't replace the served model yet.
+Run 1 shows what the new data does to the shape of the replies: the first sentence is about a third shorter, and the help lines are almost gone. It also invents less. But its emotion slipped (3.5 points of macro-F1 on eval), and it denied a little more.
 
-<!-- TODO: next runs (epochs, learning rate), which stop rule fired, the judge's numbers, sample replies side by side, latency to the first word. -->
+### Run 2: stop before it overfits
+
+Run 1's best checkpoint came at step 350 of 552, about 1.9 epochs. In the third epoch, the training loss fell from 0.70 to 0.23 while the test loss rose from 1.13 to 1.33: the model was memorising the training replies. So run 2 trains for 2 epochs, and the learning rate's cosine decay ends where the model is at its best.
+
+Run 2 meets every criterion on test: macro-F1 up 0.009, fewer invented facts, fewer denials, a shorter first sentence, fewer help lines. But the gain on invented facts (-2.6 points) has a 95% interval of [-7.5, +1.9], which crosses zero. One good seed can be luck, so run 3 repeats run 2 with another seed.
+
+<!-- TODO: run 3 (seed 2), which stop rule fired, the judge's numbers, sample replies side by side, latency to the first word. -->
 
 ## Gemma 3 270M
 
