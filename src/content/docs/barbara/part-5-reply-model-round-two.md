@@ -276,12 +276,77 @@ What the numbers hide:
 | **Swap the base model** for Qwen3-4B | Same memory slot, no new service. Clearly better news and weather. No invented facts in the news. Interactive calls stay under a second | Briefings are still not reliable. The digest checks and the prompts tuned on the 0.6B need a rework first |
 | **Keep the 0.6B** | Nothing to change | The news and the two-fact answers stay weak |
 
-**Where it points:** not a second model. Swapping the 0.6B for the 4B in the same slot gives most of the gain for no extra memory. The briefing stays code-written: no model was reliable enough on its facts, and code doesn't invent. Before any switch, the digest checks must accept correct English, and the prompts tuned on the 0.6B must be checked again.
+**Where it pointed first:** not a second model, but the 4B in the 0.6B's slot.
+
+### Changing the question: two kinds of task
+
+The 4B's numbers looked good until I put them next to what a conversation needs. A voice turn, from the end of my sentence to her first sound, should take under a second, with speech to text, routing, the reply and speech synthesis all inside it. A briefing at 1.4 s, or 4 s for the 14B, is out of the question there.
+
+So the tasks split in two:
+
+| | Real time | Background |
+|---|---|---|
+| What | Calendar keywords, picking a to-do item, the fallback reply | The news digest, a briefing prepared in advance, later other components |
+| Budget | A fraction of the second | Minutes are fine |
+| Model | Small, trained for our use only: we don't ask her general questions | One big model, used as is, reusable by any component |
+| Memory | Stays in the 0.6B's slot | No cache kept between answers, so the context memory can stay small |
+
+For real time, a bigger model is the wrong answer: a small model trained on these narrow tasks should beat a prompted 4B and stay fast. That is the next experiment (helper models, below). Live news translation moves out of real time altogether: the background model keeps translated headlines fresh.
+
+### The background model
+
+The background model needs a context of at least 16k tokens, 128k if possible, and must fit in the Orin's free memory beside Barbara's services, about 31 GB. Every candidate came from Qwen's official repositories and runs on the vLLM image already deployed.
+
+| Model | 4-bit weights | Context | Context memory at 16k / 128k | Fits? |
+|---|---|---|---|---|
+| Qwen3-32B (the teacher today) | 19.3 GB | 32k, 128k stretched | 4 / 32 GB | 16k yes, 128k no |
+| **Qwen3.5-35B-A3B** | 21.8 GB | 262k native | 0.3 / 2.5 GB | yes, both on paper |
+| Qwen3.5-9B | 17.9 GB (no 4-bit build) | 262k native | 0.5 / 4 GB | yes |
+| Qwen3.5/3.6/3.8-27B | 28.5–29.5 GB | 262k | 1 / 8 GB | no |
+| Qwen4-35B-A3B | no 4-bit build yet | 1M | | no, and needs a newer vLLM |
+
+Qwen3.5-35B-A3B stands out. Only 10 of its 40 layers keep a context memory, so 128k tokens cost about 2.5 GB instead of 32 GB. It is a mixture of experts with about 3B parameters active per token, so it should write faster than the dense 32B. On Qwen's published scores it beats Qwen3-235B, which is itself above the 32B.
+
+**The decision:** Qwen3.5-35B-A3B, the official 4-bit build, text only (`--language-model-only`) and with a small context memory. It will be slower, and that's fine for background work. It also replaces the 32B as the teacher that writes and judges the training data, so one big model does both jobs. During a training, it is stopped or restarted with a smaller context to free memory. A huge context is for later.
+
+<!-- TODO: measured memory, speed and quality of the 35B-A3B, and whether its labels agree with the 32B's. -->
+
+## Fewer, Broader Emotions
+
+Nine emotions asked the model for distinctions that don't matter much at home. The confusions in the test showed it: happy and excited were mistaken for each other in both directions, dance went to excited, loving to coquin. Every one of those mistakes costs training effort that I would rather spend on not inventing facts.
+
+So I merged them:
+
+- **happy** now covers happy, excited and dance;
+- **loving** now covers loving and coquin;
+- neutral, sad, yes and no stay.
+
+The robot doesn't lose anything. Each merged emotion picks its move at random among all the moves of the old ones, so a happy reply can end in a little dance one time and a bounce the next. That randomness makes her feel more alive, not less. Asking her to dance still starts a real dance with music: that's the router, not an emotion.
+
+<!-- TODO: the rebalanced dataset and round 3's results with 6 emotions. -->
+
+## Teaching Her Who She Is
+
+Part of each prompt still described Barbara. That context costs time on every reply, and it belongs in the weights like the rest of her character. Round 3 adds training rows about who she is: a small home robot, what she can do (the modules she really has) and what she can't. Her answers must match the code exactly: no ability she doesn't have.
+
+<!-- TODO: what left the prompts, the identity rows, and round 3's results. -->
+
+## Narrower Models?
+
+One model writes every reply today, from chat to the weather and the calendar. Would models trained on a smaller scope do better: one for chat and weather, another for calendar and reminders, or even one per feature? Even if serving several models costs memory and routing, it's worth knowing whether the gain is real. The experiment trains scoped models on exactly the same data, split and settings as run 3 and compares them domain by domain on the same test rows, with invented facts first. A second run of run 3's recipe with a different seed shows how big a gap must be to mean anything.
+
+<!-- TODO: results, cost and verdict. -->
+
+## Small Helpers for Real Time
+
+<!-- TODO: the helper models for calendar keywords, to-do picks and fallbacks: one multi-task model, adapters, or one per task; accuracy, latency and memory. -->
 
 ## What's Next
 
 - **A data round for the reply model:** more grounding rows, music replies without made-up song details, fewer filler second sentences. Invented facts are still the first thing to bring down.
-- **The base model:** relax the digest checks, check the prompts tuned on the 0.6B again, then try the 4B in its slot.
+- **The background model:** serve Qwen3.5-35B-A3B always on, move the digest and news translation to it, and let it write the training data.
+- **Where the second goes:** each voice turn now logs the time of every stage, to find what keeps her from answering in under a second.
+- **A token for questions:** let the reply model say when she's waiting for an answer, in the modules where a follow-up makes sense.
 - **Emotion without a new voice:** short sounds and moves that carry the emotion beside the current voice, rather than a voice model that acts it.
 
 Next, part 6: architecture and modules.
