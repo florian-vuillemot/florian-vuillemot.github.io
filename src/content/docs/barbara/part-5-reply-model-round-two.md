@@ -224,10 +224,64 @@ I had planned to train the router's base model, Gemma 3 270M, as a reply model t
 
 ## A Bigger Model for Complex Tasks?
 
-<!-- TODO: whether a bigger model, chosen for answer quality over speed, should handle complex tasks (briefing, digest, multi-fact answers); candidates, quality, memory, latency, pros and cons. -->
+Besides the reply model, Barbara has a second LLM: the plain Qwen3-0.6B, not fine-tuned. It does the background and helper work:
+
+- the news digest, twice a day: about 25 calls per run to draft, fact-check and shorten each story;
+- translating a headline when there's no fresh digest;
+- picking calendar keywords and to-do items out of my sentence;
+- the fallback answer when the reply model doesn't respond.
+
+The day briefing doesn't use it at all. Code writes it, because the 0.6B kept failing: French words, the past tense, a cheerful line on the day of a funeral.
+
+For these tasks speed matters less than quality. The digest runs while nobody is listening. So the question was: should a bigger model take them over?
+
+### Candidates
+
+All of them are official Qwen3 builds in 4-bit AWQ, Apache-2.0, with pinned revisions. They ran on the Orin on spare ports, beside Barbara's running services. Gemma 3 wasn't tested: its repos are gated, and the 12B has no official 4-bit build.
+
+| Model | Memory | Decoding speed | Fits beside the teacher? |
+|---|---|---|---|
+| Qwen3-0.6B (today) | about 7.6 GB | about 105 tokens/s | yes |
+| Qwen3-4B-AWQ | about 6.6 GB | about 55 tokens/s | yes, in the same slot |
+| Qwen3-8B-AWQ | about 12.7 GB | about 30 tokens/s | no |
+| Qwen3-14B-AWQ | about 16.4 GB | about 19 tokens/s | no |
+
+Memory is the hard limit. Barbara's services take about 30 GB of the Orin's 61 GB, and the teacher takes about 25 GB when it runs. That leaves room for one model the size of today's, no more.
+
+### Quality
+
+The test inputs were made up, with no personal data: 18 French news stories (also run as 3 full digests through the real digest code), 10 day-briefing snapshots (a funeral, a hospital visit, a birthday, a flight, a busy day) and 10 weather questions that need two facts or more. The teacher, Qwen3-32B with thinking on, graded each output blind, from 1 to 5.
+
+| Model | News (outputs inventing something) | Digest (topics kept, of 4) | Briefing (clean) | Weather | Briefing time | Digest run |
+|---|---|---|---|---|---|---|
+| Code (today's briefing) | | | 3.4 (70%) | | instant | |
+| 0.6B (today) | 3.6 (50%) | 3.3, 2 / 2 / 2 | 2.6 (20%) | 3.4 | 0.7 s | 6 s |
+| 4B | 4.7 (0%) | 4.3, 4 / 4 / 4 | 3.8 (60%) | 4.4 | 1.4 s | 6 s |
+| 8B | 4.5 (6%) | 4.0, 4 / 3 / 2 | 4.4 (80%) | 4.8 | 2.3 s | 16 s |
+| 14B | 5.0 (0%) | 5.0, 4 / 3 / 2 | 4.3 (90%) | 5.0 | 4.0 s | 27 s |
+
+What the numbers hide:
+
+- **The 0.6B** told me to dry my laundry outside on a day of pouring rain. In the news it wrote "three trains running instead of five and a train track running instead of two".
+- **The 4B** is far better on news and weather. But in a briefing it turned the flight "AF1024 Paris - Lisbon" into "a match in Paris", and ended a funeral day with "Have a kind day".
+- **The 14B** was sound everywhere: "You have a funeral for your aunt at 10:30 am… Take care today."
+- **The bigger models kept fewer digest topics, not because they wrote worse.** The digest's code checks were tuned on the 0.6B. They flag "Brittany" or "Alps" as new names, "aucune victime" turned into "no casualties" as an added negation, "une centaine" turned into "100" as a new number, and they reject the longer sentences.
+- **Limits:** few cases, one seed, inputs I wrote myself, and a Qwen judge grading Qwen models.
+
+### Pros and cons
+
+| | Pros | Cons |
+|---|---|---|
+| **A second, bigger model** (8B or 14B) for complex tasks | Best quality: the 14B is the only one that handles a funeral briefing well | Fits only while the teacher is stopped, so it competes with every data run and training. Another service, port, health check and fallback. 2 to 4 s per briefing |
+| **Swap the base model** for Qwen3-4B | Same memory slot, no new service. Clearly better news and weather. No invented facts in the news. Interactive calls stay under a second | Briefings are still not reliable. The digest checks and the prompts tuned on the 0.6B need a rework first |
+| **Keep the 0.6B** | Nothing to change | The news and the two-fact answers stay weak |
+
+**Where it points:** not a second model. Swapping the 0.6B for the 4B in the same slot gives most of the gain for no extra memory. The briefing stays code-written: no model was reliable enough on its facts, and code doesn't invent. Before any switch, the digest checks must accept correct English, and the prompts tuned on the 0.6B must be checked again.
 
 ## What's Next
 
-<!-- TODO -->
+- **A data round for the reply model:** more grounding rows, music replies without made-up song details, fewer filler second sentences. Invented facts are still the first thing to bring down.
+- **The base model:** relax the digest checks, check the prompts tuned on the 0.6B again, then try the 4B in its slot.
+- **Emotion without a new voice:** short sounds and moves that carry the emotion beside the current voice, rather than a voice model that acts it.
 
 Next, part 6: architecture and modules.
