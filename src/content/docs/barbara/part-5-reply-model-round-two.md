@@ -113,6 +113,8 @@ A new model replaces the served one only if, on the test rows:
 - its **first sentence is shorter**;
 - it writes **fewer help lines**.
 
+After runs 1 and 2, I put these in order. **A correct answer with nothing invented comes first; the emotion comes second.** A wrong emotion makes a strange move. A wrong fact makes me miss my train. So the emotion became a criterion that can bend a little, as long as the answers clearly improve.
+
 And the rounds stop at the first of these: 10 hours of training, a model that beats the served one, scores that stop improving, or a model that starts to overfit.
 
 ### Run 1: the same settings as part 4
@@ -139,9 +141,32 @@ Run 2 meets every criterion on test: macro-F1 up 0.009, fewer invented facts, fe
 
 <!-- TODO: run 3 (seed 2), which stop rule fired, the judge's numbers, sample replies side by side, latency to the first word. -->
 
+## Splitting the Work: an Emotion Classifier
+
+If one small model can't get both the answer and the emotion right, two models can. The reply model writes the words. A second model, the same Gemma 3 270M as the router with a 9-emotion head, reads the reply and picks the emotion.
+
+How it would work:
+
+- **Chat and short replies:** one emotion for the whole reply. A short answer doesn't need more than one move.
+- **Longer prepared outputs** (the day briefing, the news digest): each sentence is classified, then consecutive sentences with the same emotion are grouped. Two happy sentences make one happy move that lasts for both.
+
+| Pros | Cons |
+|---|---|
+| The reply model's training can focus entirely on correct, grounded answers | One more model to train, serve and keep up to date |
+| The emotion follows what she actually says, not what she was about to say | One more step before the move starts; it has to stay a few milliseconds |
+| Long outputs get one emotion per part, not one for the whole text | Chat gets one emotion per reply, where the reply model could in theory change mid-reply |
+| The router's training and serving code can be reused, already proven | Per-sentence labels for long outputs don't exist yet; the teacher has to write them |
+| If it fails, Barbara falls back to the reply model's own token | Two models can disagree, and only measurements tell which one is right |
+
+<!-- TODO: its results against the reply model's emotion, on the same test rows. -->
+
 ## Gemma 3 270M
 
 <!-- TODO: if the rounds make it plausible, the same data and training on Gemma 3 270M (the router's base model), and the comparison. -->
+
+## A Bigger Model for Complex Tasks?
+
+<!-- TODO: whether a bigger model, chosen for answer quality over speed, should handle complex tasks (briefing, digest, multi-fact answers); candidates, quality, memory, latency, pros and cons. -->
 
 ## What's Next
 
