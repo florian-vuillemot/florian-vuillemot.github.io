@@ -163,7 +163,7 @@ I served run 3. Compared with the old model, on the same test rows:
 - **help lines:** from 7.4% to almost none;
 - **emotion:** +0.010 macro-F1 on test, −0.029 on eval, within what I accept now that answers come first.
 
-Speed, timed on the Orin with production's settings: the first word comes at 65 ms (median) against 75 ms. The whole reply takes about the same time. What I hear is the first sentence, and it is now about a third shorter.
+Speed, timed on the Orin with production's settings: the first word comes at 65 ms (median) against 75 ms. The whole reply takes about the same time at the median (253 against 240 ms), and longer at the 95th percentile (506 against 379 ms). What I hear is the first sentence, and it is now about a third shorter.
 
 The old model stays beside it on the Orin, one command away.
 
