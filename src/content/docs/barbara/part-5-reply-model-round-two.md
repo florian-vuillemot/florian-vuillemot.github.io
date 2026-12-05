@@ -198,7 +198,25 @@ How it would work:
 | The router's training and serving code can be reused, already proven | Per-sentence labels for long outputs don't exist yet; the teacher has to write them |
 | If it fails, Barbara falls back to the reply model's own token | Two models can disagree, and only measurements tell which one is right |
 
-<!-- TODO: its results against the reply model's emotion, on the same test rows. -->
+### The results
+
+I trained it on the same rows as the reply model and scored both on the same test rows. One trap to avoid: the dataset's replies were written by the teacher *for* their emotion, so their wording gives the label away. A classifier scored on them looks better than it will be at home. So the score that counts is on **the reply model's own replies**, the words Barbara actually says. The teacher's replies only give an upper bound.
+
+| | Test macro-F1 | Eval macro-F1 |
+|---|---|---|
+| Reply model's own token (run 3) | **0.850** | **0.830** |
+| Classifier, last 4 blocks trained (the router's recipe) | 0.811 | 0.796 |
+| Classifier, all 18 blocks trained, 5 epochs | 0.825 | 0.809 |
+| Same, on the first sentence only | 0.741 | 0.705 |
+| Same, on the teacher's replies (upper bound) | 0.860 | |
+
+Paired on the same rows, the best classifier is 0.025 below the reply model on test and 0.021 below on eval. That is within the noise, but never ahead. And it costs time: 64 ms per call on the Orin, after the whole reply is written. On the first sentence alone, which would cost no wait, it drops to 0.74.
+
+There is a reason the reply model does better. It reads the context, the forecast, the headlines, the calendar, and chooses the emotion *before* it writes. The classifier only reads my words and her reply.
+
+**The decision:** not now. Run 3 already improved the answers without losing the emotion, so the split I planned for, in case one model couldn't do both, isn't needed. The classifier stays trained and ready behind a switch, off. It could come back if the next data round trades emotion for truth.
+
+
 
 ## Gemma 3 270M
 
