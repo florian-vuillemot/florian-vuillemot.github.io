@@ -220,7 +220,7 @@ There is a reason the reply model does better. It reads the context, the forecas
 
 ## Gemma 3 270M
 
-<!-- TODO: if the rounds make it plausible, the same data and training on Gemma 3 270M (the router's base model), and the comparison. -->
+I had planned to train the router's base model, Gemma 3 270M, as a reply model too, if the new data made it plausible. I didn't. The LFM benchmark had already shown the trend: the smaller model wasn't faster in any way I could hear, and it invented more. A 270M model is smaller still, and invented facts are now my first criterion. Its only gain would be speed, and the delay I hear comes from the first sentence and the speech synthesis, not from the model.
 
 ## A Bigger Model for Complex Tasks?
 
