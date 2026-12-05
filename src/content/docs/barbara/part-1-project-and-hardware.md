@@ -166,7 +166,7 @@ She acts only when she hears her name, at the start or the end of the sentence. 
 
 - **Part 2:** training the router.
 - **Part 3:** build, simulate and deploy.
-- **Part 4:** architecture and modules.
-- **Part 5:** teaching the reply model its emotions, by distillation from a bigger local model.
+- **Part 4:** the reply model: teaching it its emotions, by distillation from a bigger local model.
+- **Part 5:** architecture and modules.
 
 See you in part 2!
