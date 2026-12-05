@@ -176,7 +176,7 @@ A few replies, before and after, on the same test rows:
 | The shopping list has no eggs | `<no>` I don't have eggs on the list. But I can help with the shopping if you'd like! | `<neutral>` Eggs aren't on the list. I don't have that information. |
 | A light she can't switch | I don't have a porch light to turn on. But I can help with the bedroom or living room lights! | I can't switch the porch light. I can help with the bedroom or living room lights, though. |
 
-Not everything got better. On a song she knows only by its title and artist, run 3 still invented a detail ("the song's got a nice robot twirl"). Some second sentences are filler. And the judge itself misfires: "I don't have the kids' room. The bedroom is 18°C." is the exact expected answer, yet it was counted as a denial.
+Not everything got better. On a song she knows only by its title and artist, run 3 still invented a detail ("the song's got a nice robot twirl"). Some second sentences are filler. And the judge itself misfires: "I don't have the office. The bedroom is 18°C." is the exact expected answer, yet it was counted as a denial.
 
 What's left (about 9 to 12% of replies still invent something) is a data problem now, not a training one: more grounding rows, music replies without made-up song details, fewer filler second sentences.
 
