@@ -334,7 +334,7 @@ On paper the 35B was perfect. Measured on the Orin, beside Barbara's running ser
 
 A long context really is almost free: 64k costs 1.4 GB more than 16k. And it writes three times faster than the 32B.
 
-Then the fourth start hung the Orin. Not the container: the kernel. The new vLLM process asked for memory while the GPU was under pressure, Linux tried to assemble a "huge page" for it, and that work deadlocked against the GPU driver waking up. Within minutes the deadlock spread: the kernel's memory housekeeping, one of Barbara's own model servers, even the camera recorder. Nothing could be killed. Worse, the health checks stayed green. They only asked each model server "are you there?", and the web part of the server kept answering while nothing could generate a single word. For about two and a half hours, Barbara looked healthy and couldn't talk.
+Then the fourth start hung the Orin. Not the container: the kernel. The new vLLM process asked for memory while the GPU was under pressure, Linux tried to assemble a "huge page" for it, and that work deadlocked against the GPU driver waking up. Within minutes the deadlock spread: the kernel's memory housekeeping, one of Barbara's own model servers, other GPU processes. Nothing could be killed. Worse, the health checks stayed green. They only asked each model server "are you there?", and the web part of the server kept answering while nothing could generate a single word. For about two and a half hours, Barbara looked healthy and couldn't talk.
 
 A reboot fixed it. Three lessons stayed:
 
