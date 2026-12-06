@@ -216,6 +216,18 @@ There is a reason the reply model does better. It reads the context, the forecas
 
 **The decision:** not now. Run 3 already improved the answers without losing the emotion, so the split I planned for, in case one model couldn't do both, isn't needed. The classifier stays trained and ready behind a switch, off. It could come back if the next data round trades emotion for truth.
 
+### Second try, with six emotions
+
+After the emotions were merged to six (below), I retrained the classifier once more. The Orin was busy, so it trained on my PC's CPU: 8 minutes. On the same 269 test replies:
+
+| | accuracy | macro-F1 |
+|---|---|---|
+| classifier | 88.5% | 0.878 |
+| reply model's own token | 89.2% | 0.884 |
+| paired difference | | -0.006 [-0.027, +0.016] |
+
+A tie. Both models miss mostly the same replies (23 shared misses, against 6 and 8 of their own), mostly sad against neutral, where the teacher's labels themselves hesitate. The ceiling is in the data, not in the model. A second model that ties the first adds a service and a wait for nothing, so **the classifier is dropped** for replies.
+
 
 
 ## Gemma 3 270M
@@ -309,7 +321,28 @@ Qwen3.5-35B-A3B stands out. Only 10 of its 40 layers keep a context memory, so 1
 
 **The decision:** Qwen3.5-35B-A3B, the official 4-bit build, text only (`--language-model-only`) and with a small context memory. It will be slower, and that's fine for background work. It also replaces the 32B as the teacher that writes and judges the training data, so one big model does both jobs. During a training, it is stopped or restarted with a smaller context to free memory. A huge context is for later.
 
-<!-- TODO: measured memory, speed and quality of the 35B-A3B, and whether its labels agree with the 32B's. -->
+### What the measurements said, and what the Orin said
+
+On paper the 35B was perfect. Measured on the Orin, beside Barbara's running services, it mostly held up:
+
+| context | memory | writing speed | first word after a 10k-token prompt |
+|---|---|---|---|
+| 16k | 25.8 GB | 29–30 tokens/s | 5.0 s |
+| 32k | 26.4 GB | 28–30 tokens/s | 4.8 s |
+| 64k | 27.2 GB | 29–31 tokens/s | 5.0 s |
+| 16k, without CUDA graphs | 25.5 GB | 6.8 tokens/s | 5.5 s |
+
+A long context really is almost free: 64k costs 1.4 GB more than 16k. And it writes three times faster than the 32B.
+
+Then the fourth start hung the Orin. Not the container: the kernel. The new vLLM process asked for memory while the GPU was under pressure, Linux tried to assemble a "huge page" for it, and that work deadlocked against the GPU driver waking up. Within minutes the deadlock spread: the kernel's memory housekeeping, one of Barbara's own model servers, even the camera recorder. Nothing could be killed. Worse, the health checks stayed green. They only asked each model server "are you there?", and the web part of the server kept answering while nothing could generate a single word. For about two and a half hours, Barbara looked healthy and couldn't talk.
+
+A reboot fixed it. Three lessons stayed:
+
+- **Huge pages are now opt-in** on the Orin (`madvise` instead of `always`), set at every boot. GPU workloads on Jetson don't need them, and they were the trigger.
+- **A health check must generate.** Each model server is now checked by asking for one real token every minute. It costs about 10 ms, and it can't be fooled by a server that answers but can't think.
+- **Not every service restarted on its own.** The speech synthesis container had no restart policy, so after the reboot Barbara was silent until I started it by hand. It restarts by itself now.
+
+**The decision, revised:** the background model is Qwen3-32B in its official 4-bit build, the model already teaching the reply model. It's slower, about 8.5 tokens/s for one request, and its context memory grows faster (about 4 GB at 16k). But it has run on this Orin for weeks without trouble, it comes from Qwen's own repository, and as the teacher it's already the reference everything else is judged against. Background work doesn't need speed. The service starts only after a memory check and after checking that the small models still generate, and it's stopped during every training.
 
 ## Fewer, Broader Emotions
 
@@ -360,6 +393,27 @@ Same test rows, same judge, paired with run 3 (95% intervals):
 Fewer emotions helped as hoped: the emotion score went up, and she denies facts she was given less often. On questions about herself she is clearly better. But invented facts, the measure I rank first, went up a little. The gap is inside the noise, yet the rule is that a new model must not invent more, so **run 3 stays served**.
 
 The identity answers explain part of it: she now says she speaks "English, Spanish and French" or comes "from the United States". The next round adds contrast rows on exactly those points, judges identity rows against the "Who Barbara is" section, and trains a second seed to tell noise from a real gap.
+
+### Round 3b: two seeds and a closer look
+
+Round 3b added 150 rows where she can't do what's asked (lights she doesn't have), 300 identity rows, half of them on the facts round 3 got wrong (English only, a robot and not a speaker, no wheels), and trained two seeds. Scored against run 3 on the same rows:
+
+| | run 3 | seed 2 | seed 3 |
+|---|---|---|---|
+| invented facts, test | 13.8% | 11.7% | 11.1% |
+| denied facts, eval | 5.7% | -3.1 points | -3.4 points |
+| emotion macro-F1, eval | 0.904 | +0.034 | +0.028 |
+
+Both seeds agreed, so round 3's small rise in invented facts was mostly noise. On paper seed 3 passed the rule. Then an independent review read the replies instead of the averages:
+
+- **The invented-facts gain wasn't real.** On eval it was one row out of 353, and the intervals were wide.
+- **The other gains came from round 3's data, not from 3b.** Almost all of the better emotions and fewer denied facts were outside the identity rows.
+- **A new fault, and a visible one.** Asked "can you dance?", run 3 said "Let's dance!". Both new seeds said "I can't dance, sorry." Same for the weather. The teacher had labelled most "can you…" questions as refusals, so the model learned that "can you" means no.
+- **A rule fighting its own example.** I had added "she doesn't talk about batteries" to the rules, but the teacher's own examples still contained "I'm battery-powered". It obeyed the examples. The new check that rejected battery words was also too blunt: it would have thrown out "AA batteries" on a shopping list and "Wheels on the Bus".
+
+**Not promoted.** A model that refuses to dance is worse at home than one that invents a fact a little more often. Round 3c fixes the data: rows for what she *can* do, the battery joke removed from the teacher's examples, a check that ignores words the user or the context already said, and a count of refusals of her real abilities as a new promotion criterion.
+
+<!-- TODO: round 3c results. -->
 
 ## Narrower Models?
 
@@ -461,11 +515,37 @@ What I learned:
 - **Most of the memory was waste.** The 5 GB the untrained model took was mostly a cache sized for prompts it never gets. Sizing that cache by hand freed about 7.5 GB across the two small servers.
 - **The catch:** a trained helper can't do general jobs any more, so news translation and the digest have to move to the background model first.
 
+### One model instead of two
+
+A trained helper beside the reply model still means two models in a turn: the helper pulls "flour, eggs" out of my sentence, then the reply model writes "Flour and eggs, on the list!". Two calls, two servers, two trainings. And the experiments above kept pointing the same way: one model trained on everything did as well as specialists, both for the helper jobs and for the replies.
+
+So the real-time path becomes **router, then reply, and nothing else**. The module gives the reply model everything it knows, the list, the events, the reminders, and the reply model writes, in one go, what the module needs and then what she says:
+
+```text
+<add>flour|eggs</add><yes>Flour and eggs, on the list!
+<find>dentist</find><neutral>The dentist is on Tuesday at 9:30 am.
+<done>2</done><yes>Eggs, checked off!
+```
+
+```mermaid
+flowchart LR
+    S[What I said] --> R[Router]
+    R --> M[Module<br/>gathers the facts]
+    M --> Q[Reply model<br/>field + emotion + words]
+    Q -- field --> A[Module checks it<br/>against its own data, acts]
+    A -- matches --> V[She says the model's words]
+    A -- doesn't match --> F[She says the module's fixed line]
+```
+
+Safety comes from the module, not the model. A field acts only if it checks out: items must be words I said, a checked-off item must be on the list. Her sentence is spoken only if it says exactly what the module did; otherwise the module's own fixed sentence replaces it. Code keeps what code does exactly: times, timers, "already on the list". The field costs about four tokens, around 30 ms, less than the separate helper call it replaces.
+
+<!-- TODO: results of the joint model against the helper scores and run 3. -->
+
 ## What's Next
 
-- **A data round for the reply model:** more grounding rows, music replies without made-up song details, fewer filler second sentences. Invented facts are still the first thing to bring down.
-- **The background model:** serve Qwen3.5-35B-A3B always on, move the digest and news translation to it, and let it write the training data.
-- **The helpers:** ship the code rules, then one trained helper for the small jobs, once the background model takes over news translation and the digest.
+- **Round 3c:** her abilities taught explicitly, and refusals of what she can do as a promotion criterion.
+- **One model for real time:** train the reply model on the helper jobs too, and compare it with the separate helper and with run 3.
+- **The background model:** serve Qwen3-32B always on, move the digest and news translation to it, and let it write the training data.
 - **Where the second goes:** each voice turn now logs the time of every stage, to find what keeps her from answering in under a second.
 - **A token for questions:** let the reply model say when she's waiting for an answer, in the modules where a follow-up makes sense.
 - **Emotion without a new voice:** short sounds and moves that carry the emotion beside the current voice, rather than a voice model that acts it.
