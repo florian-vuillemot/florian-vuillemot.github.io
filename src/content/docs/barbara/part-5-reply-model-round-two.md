@@ -323,13 +323,43 @@ So I merged them:
 
 The robot doesn't lose anything. Each merged emotion picks its move at random among all the moves of the old ones, so a happy reply can end in a little dance one time and a bounce the next. That randomness makes her feel more alive, not less. Asking her to dance still starts a real dance with music: that's the router, not an emotion.
 
-<!-- TODO: the rebalanced dataset and round 3's results with 6 emotions. -->
+The dataset was rebalanced around the six: 3,515 rows, with happy drawn evenly from the old happy, excited and dance rows, so that neither celebrations nor sunny weather take it over.
+
+| emotion | rows |
+|---|---|
+| happy | 900 (300 each from happy, excited, dance) |
+| neutral | 900 |
+| sad | 600 |
+| loving | 491 (287 loving + 204 coquin) |
+| no | 327 |
+| yes | 297 |
+
+Old models keep working: a reply that starts with `<excited>`, `<dance>` or `<coquin>` is simply read as the merged emotion.
 
 ## Teaching Her Who She Is
 
-Part of each prompt still described Barbara. That context costs time on every reply, and it belongs in the weights like the rest of her character. Round 3 adds training rows about who she is: a small home robot, what she can do (the modules she really has) and what she can't. Her answers must match the code exactly: no ability she doesn't have.
+I expected to find a description of Barbara in the reply model's prompts and move it into the weights. Checking the code, there was none to remove: chat sends an empty context and the modules send only their facts. Only the old base model's fallback prompts describe her. So the reply model simply didn't know who she was. Asked her name, run 3 could answer "I don't have a name".
 
-<!-- TODO: what left the prompts, the identity rows, and round 3's results. -->
+Round 3 adds a "Who Barbara is" section to the rules the teacher follows, true to the code: her name, the robot she is, English only, her body and senses, what she can and can't do. The teacher wrote 151 rows from it. I flagged 21 by hand because they slipped in things that aren't true: a battery, a place in the living room, a few French words.
+
+- "what's your name" → *My name is Barbara.*
+- "do you have arms or hands" → *I don't have arms or hands, sorry. Just a head, two antennas, and a base that turns!*
+- "can you lock the front door for me" → *I can't lock doors, sorry.*
+
+### Round 3's results
+
+Same test rows, same judge, paired with run 3 (95% intervals):
+
+| | round 3 | run 3 (served) | difference |
+|---|---|---|---|
+| invented facts | 13.0% | 11.1% | +1.9 [-2.5, +6.5] |
+| denied facts | 2.2% | 4.8% | -2.5 [-5.4, +0.3] |
+| emotion macro-F1 (6 emotions) | 0.917 | 0.899 | +0.019 [-0.005, +0.043] |
+| whole reply, median | 245 ms | 240 ms | same |
+
+Fewer emotions helped as hoped: the emotion score went up, and she denies facts she was given less often. On questions about herself she is clearly better. But invented facts, the measure I rank first, went up a little. The gap is inside the noise, yet the rule is that a new model must not invent more, so **run 3 stays served**.
+
+The identity answers explain part of it: she now says she speaks "English, Spanish and French" or comes "from the United States". The next round adds contrast rows on exactly those points, judges identity rows against the "Who Barbara is" section, and trains a second seed to tell noise from a real gap.
 
 ## Narrower Models?
 
