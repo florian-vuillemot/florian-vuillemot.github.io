@@ -396,10 +396,10 @@ Invented facts on the test rows, each model against run 3 on exactly the same ro
 | all domains, 700 rows | 340 | 8.8% | 20.0% | +11.2 [+5.7, +16.4] |
 | run 3's recipe, another seed | 340 | 8.8% | 10.0% | +1.2 [-2.7, +5.3] |
 
-No scoped model did better on anything, and most invent more. The routed system, the one that would actually replace today's model, invents clearly more. The other scores (emotions, checks, denied facts) stay within the noise overall, with a few telling losses:
-- **Weather alone** fails the checks 24 points more often. A sad forecast must not end with "!". The full model learns that rule mostly from sad news; a weather-only model never sees enough of it.
+No scoped model invents fewer facts, and most invent more. One caveat makes the gap look bigger than it is: run 3 was picked as the best of four runs on these same test rows. Against the two runs that weren't picked (the other seeds), the routed system invents about 2 to 4 points more, a gap at the edge of the noise. So the fair summary is: no better, probably a little worse. The other scores (emotions, checks, denied facts) stay within the noise overall, with a few telling differences:
+- **Weather alone** fails the checks 24 points more often. A sad forecast must not end with "!". The full model learns that rule mostly from sad news; a weather-only model never sees enough of it. In exchange it never denies a fact it was given, but it invents twice as often: a bad trade.
 - **More epochs make it worse.** Small scopes trained longer overfit: the organizer invents 18 points more, and home denies facts it was given more often.
-- **The size control explains why.** 700 random rows over every domain lose 11 points. The groups do better than that, because they keep all their own rows, but they still lose what the model learns across domains.
+- **Data matters more than focus.** 700 random rows over every domain lose 11 points. Most groups do better than that, because they keep all their own rows, but they still miss what the other domains teach: style rules, grounding, refusals.
 
 The seed control was a useful warning: another seed alone moves a single feature by up to 8–11 points. Per-feature differences mean little; the pooled numbers count.
 
@@ -411,7 +411,7 @@ The cost would be real, too:
 | first word | 65 ms | 67–75 ms | same |
 | to maintain | 1 training, 1 report | 4 of each, routing per module | 11 of each |
 
-The only advantages: a module can be retrained alone in a few minutes, and a bad data top-up in one domain can't hurt the others. That isn't worth more invented facts and four times the memory. **One model stays.** To invent less, the next steps are more grounded rows and a better teacher, not narrower models.
+The only advantages: a module can be retrained alone in a few minutes, and a bad data top-up in one domain can't hurt the others. That isn't worth no gain in quality and four times the memory. **One model stays.** To invent less, the next steps are more grounded rows and a better teacher, not narrower models.
 
 ## Small Helpers for Real Time
 
