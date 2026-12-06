@@ -365,7 +365,53 @@ The identity answers explain part of it: she now says she speaks "English, Spani
 
 One model writes every reply today, from chat to the weather and the calendar. Would models trained on a smaller scope do better: one for chat and weather, another for calendar and reminders, or even one per feature? Even if serving several models costs memory and routing, it's worth knowing whether the gain is real. The experiment trains scoped models on exactly the same data, split and settings as run 3 and compares them domain by domain on the same test rows, with invented facts first. A second run of run 3's recipe with a different seed shows how big a gap must be to mean anything.
 
-<!-- TODO: results, cost and verdict. -->
+I trained three kinds of models, each on the Orin's GPU in 2 to 12 minutes:
+
+```mermaid
+flowchart TB
+    D[Run 3's data and split<br/>2,931 train rows, 340 test rows] --> G[Four groups covering everything<br/>talk · home · organizer · info]
+    D --> F[One feature each<br/>chat · calendar · weather]
+    D --> C[Controls<br/>another seed · 700 random rows · more epochs]
+    G --> J[Same test rows, judged by the teacher<br/>paired with run 3, row by row]
+    F --> J
+    C --> J
+```
+
+- **Four groups** together make a "routed system": talk (chat, social, music, what she can't do), home (weather, indoor), organizer (calendar, reminders, shopping) and info (news, metro).
+- **One model per feature** for the three biggest features: chat, calendar and weather.
+- **Controls**:
+  - run 3's recipe with another seed, to measure noise;
+  - all domains with only 700 random rows, to separate "fewer topics" from "fewer rows";
+  - two groups trained for as many steps as run 3, because a small scope at 2 epochs gets few training steps.
+
+Invented facts on the test rows, each model against run 3 on exactly the same rows (lower is better; the brackets are 95% intervals):
+
+| model | rows | run 3 | scoped | difference |
+|---|---|---|---|---|
+| routed system (4 groups) | 340 | 8.8% | 13.5% | **+4.7 [+0.3, +9.6]** |
+| organizer | 101 | 7.9% | 16.8% | +8.9 [-1.1, +17.2] |
+| calendar only | 51 | 9.8% | 19.6% | +9.8 [-5.6, +25.0] |
+| weather only | 37 | 5.4% | 16.2% | +10.8 [-2.8, +26.5] |
+| organizer, more epochs | 101 | 7.9% | 25.7% | +17.8 [+7.8, +27.3] |
+| all domains, 700 rows | 340 | 8.8% | 20.0% | +11.2 [+5.7, +16.4] |
+| run 3's recipe, another seed | 340 | 8.8% | 10.0% | +1.2 [-2.7, +5.3] |
+
+No scoped model did better on anything, and most invent more. The routed system, the one that would actually replace today's model, invents clearly more. The other scores (emotions, checks, denied facts) stay within the noise overall, with a few telling losses:
+- **Weather alone** fails the checks 24 points more often. A sad forecast must not end with "!". The full model learns that rule mostly from sad news; a weather-only model never sees enough of it.
+- **More epochs make it worse.** Small scopes trained longer overfit: the organizer invents 18 points more, and home denies facts it was given more often.
+- **The size control explains why.** 700 random rows over every domain lose 11 points. The groups do better than that, because they keep all their own rows, but they still lose what the model learns across domains.
+
+The seed control was a useful warning: another seed alone moves a single feature by up to 8–11 points. Per-feature differences mean little; the pooled numbers count.
+
+The cost would be real, too:
+
+| | one model (today) | 4 groups | one per feature (11) |
+|---|---|---|---|
+| serving memory | ~2.8 GB | ~11 GB | ~31 GB |
+| first word | 65 ms | 67–75 ms | same |
+| to maintain | 1 training, 1 report | 4 of each, routing per module | 11 of each |
+
+The only advantages: a module can be retrained alone in a few minutes, and a bad data top-up in one domain can't hurt the others. That isn't worth more invented facts and four times the memory. **One model stays.** To invent less, the next steps are more grounded rows and a better teacher, not narrower models.
 
 ## Small Helpers for Real Time
 
