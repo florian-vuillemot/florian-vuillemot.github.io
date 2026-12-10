@@ -75,6 +75,10 @@ export default defineConfig({
           {
             label: 'Part 4 - The Reply Model',
             slug: 'barbara/part-4-reply-model'
+          },
+          {
+            label: 'Part 5 - The Reply Model, Round Two',
+            slug: 'barbara/part-5-reply-model-round-two'
           }
         ]
       }, {

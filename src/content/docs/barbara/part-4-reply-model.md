@@ -402,4 +402,4 @@ The connection timeout is one second, because the Orin is on my home network: a 
 - **Excited and dance weather**: the weather top-up asked only for neutral, happy and sad, so "a clearly special day" has almost no weather rows left.
 - **Real sentences.** As for the router, the exchange log will give labelled sentences that no teacher wrote.
 
-Next, part 5: architecture and modules.
+Next, [part 5](/barbara/part-5-reply-model-round-two/): the reply model, round two.
