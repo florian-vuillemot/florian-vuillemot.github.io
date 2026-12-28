@@ -41,7 +41,7 @@ This data has three weaknesses, and they shaped everything after:
 - **Mostly my voice.** Barbara groups the recordings by voice: 52 groups, the largest with 180 recordings. Groups aren't people (one person in a different mood or room can land in several), but the largest is almost certainly me.
 
 These are recordings of my home, so the rules came first:
-- the recordings were copied to a folder on the Pi, out of reach of the 30-day deletion, and they stay there;
+- the recordings are kept on Barbara's own hardware, out of reach of the 30-day deletion;
 - the training copy on the Orin is deleted after each run, and the run checks that it is gone;
 - the copy from the Pi to the Orin streams through my PC's memory, never its disk;
 - the training container has no network;
