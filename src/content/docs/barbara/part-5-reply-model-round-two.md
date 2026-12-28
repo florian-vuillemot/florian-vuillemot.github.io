@@ -568,4 +568,4 @@ The code for this is merged behind a switch, off, so Barbara behaves as before. 
 - **Where the second goes:** each voice turn now logs the time of every stage, to find what keeps her from answering in under a second.
 - **A token for questions:** let the reply model say when she's waiting for an answer, in the modules where a follow-up makes sense.
 
-Next, part 6: architecture and modules.
+Next, [part 6](/barbara/part-6-wake-word/): a wake word of her own.
