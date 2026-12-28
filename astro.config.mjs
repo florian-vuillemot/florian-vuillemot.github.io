@@ -79,6 +79,10 @@ export default defineConfig({
           {
             label: 'Part 5 - The Reply Model, Round Two',
             slug: 'barbara/part-5-reply-model-round-two'
+          },
+          {
+            label: 'Part 6 - A Wake Word of Her Own',
+            slug: 'barbara/part-6-wake-word'
           }
         ]
       }, {
