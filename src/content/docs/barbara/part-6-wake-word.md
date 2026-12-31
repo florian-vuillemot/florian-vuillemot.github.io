@@ -153,7 +153,7 @@ That one is on my watch list for the week.
 I didn't need the full week. After two days the numbers were clear:
 
 - **Her name:** caught 22 times out of 22, on average 0.7 s before the transcript (p90 about 1 s). The speed is real.
-- **False triggers:** 675 in 16 hours of sound that didn't name her, **41 per hour**, against my limit of 2. Had it been in charge, she would have risen about 340 times a day for nothing.
+- **False triggers:** **41 per hour** of sound that didn't name her, against my limit of 2. Had it been in charge, she would have risen for nothing all day long.
 - **A threshold can't fix it.** Even at the strictest setting that still catches all 22 calls, 233 of the 558 false streams remain: the model is as sure about some ordinary sounds as about her name.
 - **They come in bursts,** up to a dozen streams in a row. That looks like music, TV or a conversation, but the lines hold no words, so I can't tell which.
 - **Recognition didn't suffer:** the final transcript still came about 130 ms after the end of speech, and no window was dropped.
