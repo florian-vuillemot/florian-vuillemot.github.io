@@ -1,6 +1,6 @@
 ---
 title: Barbara - A Wake Word of Her Own
-description: Teaching Barbara to hear her own name faster - a tiny keyword spotter trained on a month of real requests, cut out with word timings, padded with synthetic voices, tested without fooling myself, and now running in shadow mode beside speech recognition.
+description: Teaching Barbara to hear her own name faster - a tiny keyword spotter trained on a month of real requests, cut out with word timings, padded with synthetic voices, tested without fooling myself, run in shadow mode, then rebuilt on openWakeWord with open data.
 ---
 
 ## Faster to Hear Her Name
@@ -148,11 +148,76 @@ A quick check with Riva's voice before going live:
 
 That one is on my watch list for the week.
 
+## Two Days of Shadow
+
+I didn't need the full week. After two days the numbers were clear:
+
+- **Her name:** caught 22 times out of 22, on average 0.7 s before the transcript (p90 about 1 s). The speed is real.
+- **False triggers:** 675 in 16 hours of sound that didn't name her, **41 per hour**, against my limit of 2. Had it been in charge, she would have risen about 340 times a day for nothing.
+- **A threshold can't fix it.** Even at the strictest setting that still catches all 22 calls, 233 of the 558 false streams remain: the model is as sure about some ordinary sounds as about her name.
+- **They come in bursts,** up to a dozen streams in a row. That looks like music, TV or a conversation, but the lines hold no words, so I can't tell which.
+- **Recognition didn't suffer:** the final transcript still came about 130 ms after the end of speech, and no window was dropped.
+
+The cause is the first weakness of the data: the model only ever heard people talking *to* her. It never learned what isn't her name.
+
+## Standing on Open Shoulders
+
+Two ways out: record the moments it got wrong, which means keeping speech that wasn't meant for Barbara, or learn from public data. I chose public data, with one rule: **fully open licenses only**.
+
+That rule removed a lot:
+- the ready-made wake words of popular kits, licensed for non-commercial use only;
+- the big sound collections those kits train on, built from online videos with unclear rights;
+- noise datasets with non-commercial clips;
+- Common Voice downloaded directly, which now requires an account and extra terms.
+
+What stayed:
+- **MUSAN** (CC BY 4.0): about 100 hours of music, speech and noise. I dropped its Free Music Archive tracks, the few files that forbid changes, and the ones its license files don't list.
+- **The Multilingual Spoken Words Corpus** (CC BY 4.0): one-second words cut from Common Voice, thousands of speakers. It holds **126 clips of real people saying "Barbara"**, from 112 speakers, and near misses like "barber", "barbecue" and "barbados".
+
+Before training anything, I ran the old spotter on held-out public audio. It explained a lot:
+
+| False triggers per hour | Speech | Single words | Noise | Music |
+|---|---|---|---|---|
+| Phase 1 spotter | about 1 | 5–7 | about 50 | 211–392 |
+
+And on the new speakers saying "Barbara", it found only 26–35%. My worry about my own voice was right.
+
+**openWakeWord.** Rather than retrain my own model, I used the approach Home Assistant uses: [openWakeWord](https://github.com/dscripka/openWakeWord) (Apache-2.0). A speech model pretrained by Google on a huge amount of audio turns each 80 ms of sound into features; only a small head on top learns "Barbara". The heavy part has already heard far more voices than my house ever will.
+
+One catch: the README calls those feature models Google's Apache-2.0 model, but its license section puts all included models under a non-commercial license. Six questions about it upstream are unanswered. Barbara is personal and non-commercial, so either reading allows it; I accepted the Apache-2.0 reading and wrote the doubt down next to the sources.
+
+The head trained in minutes on the Orin's GPU, on my recordings, the Riva clips, MUSAN and the spoken words, with the same day split and the same rule: test decides, eval reports.
+
+| | openWakeWord head | Phase 1 spotter |
+|---|---|---|
+| My calls caught (eval days) | 58 of 58 | 51 of 58 |
+| Other voice groups (eval) | 17 of 17 | 12 of 17 |
+| New speakers saying "Barbara" (eval) | 87% | 35% |
+| False triggers per hour, public audio (eval) | 1.0 | 149 |
+| — music | 0.9 | 392 |
+| Near misses accepted | 3–4% | about 1% |
+| Reaction after her name (median) | 0.08 s | 0.06 s |
+| CPU per second of audio | about 70 ms | about 70 ms |
+
+It trades a few more near misses ("barber"-like words, and half of the synthetic "Barbara's") for far fewer false triggers and far better generalization. With the transcript still confirming, a near miss costs a robot that rises for nothing.
+
+*For experts:* openWakeWord's melspectrogram model gives slightly different output depending on the loudest clip in a batch, so features computed in batches didn't match its own pipeline. Computing them one clip at a time fixed it, checked to 5e-05.
+
+**What the review caught, again:**
+- **The household rate is unproven.** My recordings hold only about 14 minutes of speech that isn't her name, and both models fired 4 times in it. The public-audio drop is partly because the head trained on similar audio. Only the house can tell.
+- **A leak in the public split.** MUSAN was split by file, so tracks from the same album landed in both training and test, which makes the music numbers optimistic. Future runs split by album.
+
+## Two Spotters in Shadow
+
+Both models now run side by side in shadow mode, on the same live audio, each on its own thread, each writing its own line of numbers. Together they use about 16% of one CPU core while someone speaks. The final transcript still arrives 128 ms after the end of speech (median), against 125 ms before.
+
+In a few days the shadow will compare them on the same speech: false triggers per hour in my house, missed calls, time gained.
+
 ## What's Next
 
-- **A week of shadow mode,** then the real numbers: false triggers per hour of room speech, misses, time gained.
-- **Letting it wake her,** if the numbers allow: the spotter triggers the ping and the rise, and the transcript still confirms before she does anything. A false trigger then costs a robot that rises for nothing and lies back down; a miss costs what it costs today.
-- **More voices:** the best data I can get is other people saying "Barbara". Guests will be asked.
-- **"Barber" and "Barbara's":** if the week shows them, more near misses in the data.
+- **The side-by-side shadow,** then the decision: if openWakeWord's false triggers come close to 2 per hour, it gets to wake her.
+- **Letting it wake her:** the spotter triggers the ping and the rise, and the transcript still confirms before she does anything.
+- **More voices:** guests saying "Barbara" are still the best data.
+- **"Barber" and "Barbara's":** watch them in the shadow, and add near misses if they show up.
 
 Next, part 7: architecture and modules.
