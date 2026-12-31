@@ -6,7 +6,7 @@ description: Teaching Barbara to hear her own name faster - a tiny keyword spott
 ## Faster to Hear Her Name
 
 **Summary:**
-Barbara notices her name late. Today speech recognition transcribes everything it hears, and code looks for her name in the text. That works, but when I say "Barbara", pause, and wait for her, she reacts about a second after I stop talking. This part is my journal of the fix: a tiny model that listens for one word only, trained on the requests Barbara already keeps, with synthetic voices to fill the gaps. It hears the end of her name in about 60 ms. It isn't in charge yet: it runs in shadow mode for a week, so I learn how often it fires for nothing before it is allowed to wake her.
+Barbara notices her name late. Today speech recognition transcribes everything it hears, and code looks for her name in the text. That works, but when I say "Barbara", pause, and wait for her, she reacts about a second after I stop talking. This part is my journal of the fix: a tiny model that listens for one word only, trained on the requests Barbara already keeps, with synthetic voices to fill the gaps. It hears the end of her name in about 60 ms, but two days in shadow mode showed it firing far too often for nothing. So I rebuilt it on openWakeWord with openly licensed public audio, and both now run side by side in shadow mode before either is allowed to wake her.
 
 ## Where the Second Goes
 
